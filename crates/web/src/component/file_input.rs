@@ -9,6 +9,7 @@
 //! always agree. Use [`files`] and [`set_files`] to work with the selection.
 
 use std::collections::VecDeque;
+use std::iter;
 
 use const_format::concatcp;
 use js_sys::{Array, Promise, Reflect};
@@ -31,55 +32,246 @@ use crate::util::event;
 
 const FILE_INPUT_SELECTOR: &str = concatcp!('.', FILE_INPUT);
 
-/// The selection of a file input: a property on the element object holding an
-/// array of `File`s. It is a property rather than markup because files can't
-/// be expressed in markup, and because a file input restored from the htmx
-/// history cache has to come back without it — and so without stale files.
-const FILES: &str = "wgFiles";
-
-/// The object URLs of the image thumbnails currently in the list, revoked when
-/// the list is rendered again.
-const THUMBNAIL_URLS: &str = "wgFileThumbnailUrls";
-
-/// Set while the component reports a change of its own, so the events it
-/// dispatches are not taken for a pick made in the file dialog.
-const NOTIFYING: &str = "wgFilesNotifying";
-
-pub fn control_of(file_input: &Element) -> Option<HtmlInputElement> {
-    file_input
-        .query_selector(concatcp!('.', CONTROL, "[type=file]"))
-        .ok()??
-        .dyn_into()
-        .ok()
+pub struct FileInputHandle<T = HtmlInputElement> {
+    pub element: Element,
+    pub control: T,
 }
 
-fn control_files(control: &HtmlInputElement) -> Vec<File> {
-    control
-        .files()
-        .map(|list| (0..list.length()).filter_map(|index| list.get(index)).collect())
-        .unwrap_or_default()
+impl<T> FileInputHandle<T> {
+    /// The selection of a file input: a property on the element object holding an
+    /// array of `File`s. It is a property rather than markup because files can't
+    /// be expressed in markup, and because a file input restored from the htmx
+    /// history cache has to come back without it — and so without stale files.
+    pub const FILES: &str = "wgFiles";
+
+    /// The object URLs of the image thumbnails currently in the list, revoked when
+    /// the list is rendered again.
+    pub const THUMBNAIL_URLS: &str = "wgFileThumbnailUrls";
+
+    /// Set while the component reports a change of its own, so the events it
+    /// dispatches are not taken for a pick made in the file dialog.
+    pub const NOTIFYING: &str = "wgFilesNotifying";
+
+    pub fn stored_files(&self) -> Option<Vec<File>> {
+        let files = Reflect::get(&self.element, &Self::FILES.into())
+            .ok()?
+            .dyn_into::<Array>()
+            .ok()?;
+        Some(files.iter().filter_map(|file| file.dyn_into().ok()).collect())
+    }
 }
 
-fn stored_files(file_input: &Element) -> Option<Vec<File>> {
-    let files = Reflect::get(file_input, &FILES.into()).ok()?.dyn_into::<Array>().ok()?;
-    Some(files.iter().filter_map(|file| file.dyn_into().ok()).collect())
+impl FileInputHandle<()> {
+    pub fn from_element(element: Element) -> Self {
+        Self { element, control: () }
+    }
+
+    pub fn control_of(&self) -> Option<HtmlInputElement> {
+        self.element
+            .query_selector(concatcp!('.', CONTROL, "[type=file]"))
+            .ok()??
+            .dyn_into()
+            .ok()
+    }
+
+    pub fn into_with_control(self) -> Option<FileInputHandle<HtmlInputElement>> {
+        let control = self.control_of()?;
+
+        Some(FileInputHandle {
+            element: self.element,
+            control,
+        })
+    }
 }
 
-/// The selected files, in the order they are listed.
-pub fn files(file_input: &Element) -> Vec<File> {
-    stored_files(file_input)
-        .or_else(|| control_of(file_input).as_ref().map(control_files))
-        .unwrap_or_default()
-}
+impl FileInputHandle<HtmlInputElement> {
+    pub fn from_element_with_control(element: Element) -> Option<Self> {
+        FileInputHandle::from_element(element).into_with_control()
+    }
 
-/// Replaces the selection and reports it with bubbling `input` and `change`
-/// events on the control, as a pick in the file dialog would. A file input
-/// without `multiple` keeps the first file only.
-pub fn set_files(file_input: &Element, files: &[File]) -> Option<()> {
-    let control = apply(file_input, files)?;
-    notify(file_input, &control);
+    pub fn from_control_event(event: &Event) -> Option<Self> {
+        let control = event.target()?.dyn_into::<HtmlInputElement>().ok()?;
+        let element = control.closest(FILE_INPUT_SELECTOR).ok()??;
 
-    Some(())
+        Some(Self { element, control })
+    }
+
+    fn control_files(&self) -> Vec<File> {
+        self.control
+            .files()
+            .map(|list| (0..list.length()).filter_map(|index| list.get(index)).collect())
+            .unwrap_or_default()
+    }
+
+    /// Makes `files` the selection: stores them, writes them to the native control
+    /// and renders the list. Doesn't dispatch anything.
+    fn apply(&self, files: &[File]) -> Option<()> {
+        let files = if self.control.multiple() {
+            files
+        } else {
+            &files[..files.len().min(1)]
+        };
+
+        // A `FileList` can't be built directly; a `DataTransfer` is the way to get one
+        let transfer = DataTransfer::new().ok()?;
+        for file in files {
+            transfer.items().add_with_file(file).ok();
+        }
+        self.control.set_files(transfer.files().as_ref());
+
+        Reflect::set(&self.element, &Self::FILES.into(), &files.iter().collect::<Array>()).ok();
+        self.element
+            .class_list()
+            .toggle_with_force(BLANK, files.is_empty())
+            .ok();
+
+        self.render_list(files)
+    }
+
+    fn notify(&self) {
+        Reflect::set(&self.element, &Self::NOTIFYING.into(), &JsValue::TRUE).ok();
+        event::dispatch(&self.control, event::INPUT, true).ok();
+        event::dispatch(&self.control, event::CHANGE, true).ok();
+        Reflect::set(&self.element, &Self::NOTIFYING.into(), &JsValue::FALSE).ok();
+    }
+
+    fn render_list(&self, files: &[File]) -> Option<()> {
+        let list = self
+            .element
+            .query_selector(concatcp!(":scope > .", FILE_INPUT_LIST))
+            .ok()??;
+        let template = self
+            .element
+            .query_selector(":scope > template")
+            .ok()??
+            .dyn_into::<HtmlTemplateElement>()
+            .ok()?;
+        let prototype = template.content().first_element_child()?;
+
+        if let Ok(urls) = Reflect::get(&self.element, &Self::THUMBNAIL_URLS.into())
+            && let Ok(urls) = urls.dyn_into::<Array>()
+        {
+            for url in urls.iter().filter_map(|url| url.as_string()) {
+                Url::revoke_object_url(&url).ok();
+            }
+        }
+
+        let urls = Array::new();
+        list.set_inner_html("");
+        for file in files {
+            let item = prototype.clone_node_with_deep(true).ok()?.dyn_into::<Element>().ok()?;
+
+            if let Some(name) = item.query_selector(concatcp!('.', FILE_INPUT_FILE_NAME)).ok()? {
+                name.set_text_content(Some(&file.name()));
+                name.set_attribute("title", &file.name()).ok();
+            }
+            if let Some(size) = item.query_selector(concatcp!('.', FILE_INPUT_FILE_SIZE)).ok()? {
+                size.set_text_content(Some(&format_bytes(file.size() as u64)));
+            }
+            if file.type_().starts_with("image/")
+                && let Some(thumbnail) = item.query_selector(concatcp!('.', FILE_INPUT_FILE_THUMBNAIL)).ok()?
+                && let Ok(url) = Url::create_object_url_with_blob(file)
+                && let Ok(image) = dom::existing::document().create_element("img")
+            {
+                image.set_class_name(FILE_INPUT_FILE_IMAGE);
+                image.set_attribute("alt", "").ok();
+                image.set_attribute("src", &url).ok();
+                urls.push(&url.into());
+
+                thumbnail.set_inner_html("");
+                thumbnail.append_child(&image).ok();
+            }
+
+            list.append_child(&item).ok()?;
+        }
+        Reflect::set(&self.element, &Self::THUMBNAIL_URLS.into(), &urls).ok();
+
+        Some(())
+    }
+
+    fn add_dropped(&self, dropped: Vec<File>) -> Option<()> {
+        let accept = self.control.accept();
+        let dropped: Vec<File> = dropped
+            .into_iter()
+            .filter(|file| accepts(&accept, &file.name(), &file.type_()))
+            .collect();
+
+        if dropped.is_empty() {
+            return None;
+        }
+
+        let files = if self.control.multiple() {
+            merge(self.files(), dropped)
+        } else {
+            dropped
+        };
+
+        self.set_files(&files)
+    }
+
+    /// The selected files, in the order they are listed.
+    pub fn files(&self) -> Vec<File> {
+        self.stored_files().unwrap_or_else(|| self.control_files())
+    }
+
+    /// Replaces the selection and reports it with bubbling `input` and `change`
+    /// events on the control, as a pick in the file dialog would. A file input
+    /// without `multiple` keeps the first file only.
+    pub fn set_files(&self, files: &[File]) -> Option<()> {
+        self.apply(files)?;
+        self.notify();
+
+        Some(())
+    }
+
+    /// Takes over a pick made in the file dialog: the native control now holds
+    /// only the picked files, so a `multiple` selection gets them added to the
+    /// files it had.
+    pub fn pick(&self, event: &Event) -> Option<()> {
+        let notifying =
+            Reflect::get(&self.element, &Self::NOTIFYING.into()).is_ok_and(|notifying| notifying.is_truthy());
+        if self.control.type_() != "file" || notifying {
+            return None;
+        }
+
+        let picked = self.control_files();
+        let current = self.stored_files().unwrap_or_default();
+
+        // Some browsers empty the control when the dialog is canceled. The
+        // selection is removed file by file here, so that is not a change
+        if picked.is_empty() {
+            if !current.is_empty() {
+                self.apply(&current);
+                event.stop_propagation();
+            }
+            return Some(());
+        }
+
+        let files = if self.control.multiple() {
+            merge(current, picked)
+        } else {
+            picked
+        };
+        self.apply(&files)
+    }
+
+    pub fn remove(&self, item: &Element) -> Option<()> {
+        if self.control.disabled() {
+            return None;
+        }
+
+        let index = iter::successors(item.previous_element_sibling(), Element::previous_element_sibling).count();
+        let mut files = self.files();
+        if index >= files.len() {
+            return None;
+        }
+
+        files.remove(index);
+        self.set_files(&files)?;
+
+        // The button is gone with its item; keep the focus in the component
+        self.control.focus().ok()
+    }
 }
 
 /// Whether a file matches the `accept` attribute of a control: a
@@ -125,88 +317,134 @@ fn merge(mut files: Vec<File>, added: Vec<File>) -> Vec<File> {
     files
 }
 
-/// Makes `files` the selection: stores them, writes them to the native control
-/// and renders the list. Doesn't dispatch anything.
-fn apply(file_input: &Element, files: &[File]) -> Option<HtmlInputElement> {
-    let control = control_of(file_input)?;
-    let files = if control.multiple() {
-        files
-    } else {
-        &files[..files.len().min(1)]
-    };
-
-    // A `FileList` can't be built directly; a `DataTransfer` is the way to get one
-    let transfer = DataTransfer::new().ok()?;
-    for file in files {
-        transfer.items().add_with_file(file).ok();
-    }
-    control.set_files(transfer.files().as_ref());
-
-    Reflect::set(file_input, &FILES.into(), &files.iter().collect::<Array>()).ok();
-    file_input.class_list().toggle_with_force(BLANK, files.is_empty()).ok();
-
-    render_list(file_input, files)?;
-
-    Some(control)
+pub struct FileInputDragHandle {
+    pub handle: FileInputHandle<HtmlInputElement>,
+    pub dropzone: Element,
+    pub transfer: DataTransfer,
 }
 
-fn notify(element: &Element, control: &HtmlInputElement) {
-    Reflect::set(element, &NOTIFYING.into(), &JsValue::TRUE).ok();
-    event::dispatch(control, event::INPUT, true).ok();
-    event::dispatch(control, event::CHANGE, true).ok();
-    Reflect::set(element, &NOTIFYING.into(), &JsValue::FALSE).ok();
-}
+impl FileInputDragHandle {
+    /// The file input and the dropzone a drag event is over, unless the file
+    /// input is disabled or the drag carries no files.
+    pub fn from_drag_event(event: &Event) -> Option<Self> {
+        let target = event.target()?.maybe_into_element()?;
+        let dropzone = target.closest(concatcp!('.', FILE_INPUT_DROPZONE)).ok()??;
+        let file_input = dropzone.closest(FILE_INPUT_SELECTOR).ok()??;
+        let handle = FileInputHandle::from_element_with_control(file_input)?;
 
-fn render_list(file_input: &Element, files: &[File]) -> Option<()> {
-    let list = file_input
-        .query_selector(concatcp!(":scope > .", FILE_INPUT_LIST))
-        .ok()??;
-    let template = file_input
-        .query_selector(":scope > template")
-        .ok()??
-        .dyn_into::<HtmlTemplateElement>()
-        .ok()?;
-    let prototype = template.content().first_element_child()?;
-
-    if let Ok(urls) = Reflect::get(file_input, &THUMBNAIL_URLS.into())
-        && let Ok(urls) = urls.dyn_into::<Array>()
-    {
-        for url in urls.iter().filter_map(|url| url.as_string()) {
-            Url::revoke_object_url(&url).ok();
+        if handle.control.disabled() {
+            return None;
         }
+
+        let transfer = event.dyn_ref::<DragEvent>()?.data_transfer()?;
+        if !transfer.types().includes(&"Files".into(), 0) {
+            return None;
+        }
+
+        Some(Self {
+            handle,
+            dropzone,
+            transfer,
+        })
     }
-    let urls = Array::new();
 
-    list.set_inner_html("");
-    for file in files {
-        let item = prototype.clone_node_with_deep(true).ok()?.dyn_into::<Element>().ok()?;
+    pub fn drag_over(&self, event: &Event) -> Option<()> {
+        // Without this the browser doesn't consider the dropzone a drop target
+        event.prevent_default();
+        self.transfer.set_drop_effect("copy");
+        self.handle.element.class_list().add_1(DRAGGING).ok()
+    }
 
-        if let Some(name) = item.query_selector(concatcp!('.', FILE_INPUT_FILE_NAME)).ok()? {
-            name.set_text_content(Some(&file.name()));
-            name.set_attribute("title", &file.name()).ok();
+    pub fn drag_leave(&self, event: &Event) -> Option<()> {
+        // Moving between the children of the dropzone is not leaving it
+        let entered = event
+            .dyn_ref::<DragEvent>()?
+            .related_target()
+            .and_then(|related| related.dyn_into::<Node>().ok());
+
+        if entered.is_some_and(|entered| self.dropzone.contains(Some(&entered))) {
+            return None;
         }
-        if let Some(size) = item.query_selector(concatcp!('.', FILE_INPUT_FILE_SIZE)).ok()? {
-            size.set_text_content(Some(&format_bytes(file.size() as u64)));
+
+        self.handle.element.class_list().remove_1(DRAGGING).ok()
+    }
+
+    pub fn drop(self, event: &Event) -> Option<()> {
+        event.prevent_default();
+        self.handle.element.class_list().remove_1(DRAGGING).ok();
+
+        // The items are only readable while the event is being dispatched, so the
+        // files and the folder entries are taken out of them right away
+        let mut dropped = Vec::new();
+        let mut directories = Vec::new();
+        let items = self.transfer.items();
+        for item in (0..items.length()).filter_map(|index| items.get(index)) {
+            if item.kind() != "file" {
+                continue;
+            }
+            match item.webkit_get_as_entry().ok().flatten() {
+                Some(entry) if entry.is_directory() => directories.push(entry),
+                _ => dropped.extend(item.get_as_file().ok().flatten()),
+            }
         }
-        if file.type_().starts_with("image/")
-            && let Some(thumbnail) = item.query_selector(concatcp!('.', FILE_INPUT_FILE_THUMBNAIL)).ok()?
-            && let Ok(url) = Url::create_object_url_with_blob(file)
-            && let Ok(image) = dom::existing::document().create_element("img")
+        if dropped.is_empty()
+            && directories.is_empty()
+            && let Some(list) = self.transfer.files()
         {
-            image.set_class_name(FILE_INPUT_FILE_IMAGE);
-            image.set_attribute("alt", "").ok();
-            image.set_attribute("src", &url).ok();
-            urls.push(&url.into());
-
-            thumbnail.set_inner_html("");
-            thumbnail.append_child(&image).ok();
+            dropped.extend((0..list.length()).filter_map(|index| list.get(index)));
         }
 
-        list.append_child(&item).ok()?;
-    }
-    Reflect::set(file_input, &THUMBNAIL_URLS.into(), &urls).ok();
+        if directories.is_empty() {
+            return self.handle.add_dropped(dropped);
+        }
 
-    Some(())
+        // Reading a folder is asynchronous
+        spawn_local(async move {
+            dropped.extend(read_directories(directories).await);
+            self.handle.add_dropped(dropped);
+        });
+
+        Some(())
+    }
+}
+
+/// Collects the files of the dropped folders, with the folders nested in them.
+async fn read_directories(directories: Vec<FileSystemEntry>) -> Vec<File> {
+    let mut pending = VecDeque::from(directories);
+    let mut files = Vec::new();
+
+    while let Some(entry) = pending.pop_front() {
+        if entry.is_file() {
+            let entry = entry.unchecked_into::<FileSystemFileEntry>();
+            let file = Promise::new(&mut |resolve, reject| {
+                entry.file_with_callback_and_callback(&resolve, &reject);
+            });
+            if let Ok(file) = JsFuture::from(file).await
+                && let Ok(file) = file.dyn_into()
+            {
+                files.push(file);
+            }
+        } else if entry.is_directory() {
+            let reader = entry.unchecked_into::<FileSystemDirectoryEntry>().create_reader();
+
+            // A reader hands the entries out in batches, until an empty one
+            loop {
+                let batch = Promise::new(&mut |resolve, reject| {
+                    reader.read_entries_with_callback_and_callback(&resolve, &reject).ok();
+                });
+                let Ok(batch) = JsFuture::from(batch).await else {
+                    break;
+                };
+                let batch = batch.unchecked_into::<Array>();
+                if batch.length() == 0 {
+                    break;
+                }
+                pending.extend(batch.iter().map(JsValue::unchecked_into::<FileSystemEntry>));
+            }
+        }
+    }
+
+    files
 }
 
 /// Brings every file input on the page in line with its control. Run it after
@@ -214,10 +452,11 @@ fn render_list(file_input: &Element, files: &[File]) -> Option<()> {
 /// history cache comes back with a list of files it no longer holds.
 pub fn init_file_inputs() {
     for file_input in dom::existing::select_all_elements(FILE_INPUT_SELECTOR) {
-        if stored_files(&file_input).is_none()
-            && let Some(control) = control_of(&file_input)
+        let handle = FileInputHandle::from_element(file_input);
+        if handle.stored_files().is_none()
+            && let Some(handle) = handle.into_with_control()
         {
-            apply(&file_input, &control_files(&control));
+            handle.apply(&handle.control_files());
         }
     }
 }
@@ -259,36 +498,9 @@ pub fn listen_file_inputs() {
     });
 }
 
-/// Takes over a pick made in the file dialog: the native control now holds
-/// only the picked files, so a `multiple` selection gets them added to the
-/// files it had.
 pub fn handle_pick(event: &Event) -> Option<()> {
-    let control = event.target()?.dyn_into::<HtmlInputElement>().ok()?;
-    let file_input = control.closest(FILE_INPUT_SELECTOR).ok()??;
-    let notifying = Reflect::get(&file_input, &NOTIFYING.into()).is_ok_and(|notifying| notifying.is_truthy());
-    if control.type_() != "file" || notifying {
-        return None;
-    }
-
-    let picked = control_files(&control);
-    let current = stored_files(&file_input).unwrap_or_default();
-
-    // Some browsers empty the control when the dialog is canceled. The
-    // selection is removed file by file here, so that is not a change
-    if picked.is_empty() {
-        if !current.is_empty() {
-            apply(&file_input, &current);
-            event.stop_propagation();
-        }
-        return Some(());
-    }
-
-    let files = if control.multiple() {
-        merge(current, picked)
-    } else {
-        picked
-    };
-    apply(&file_input, &files).map(drop)
+    let handle = FileInputHandle::from_control_event(event)?;
+    handle.pick(event)
 }
 
 pub fn handle_remove(event: &Event) -> Option<()> {
@@ -296,21 +508,10 @@ pub fn handle_remove(event: &Event) -> Option<()> {
     let button = target.closest(concatcp!('.', FILE_INPUT_FILE_REMOVE)).ok()??;
     let item = button.closest(concatcp!('.', FILE_INPUT_FILE)).ok()??;
     let file_input = item.closest(FILE_INPUT_SELECTOR).ok()??;
-    let control = control_of(&file_input)?;
-    if control.disabled() {
-        return None;
-    }
 
-    let index = std::iter::successors(item.previous_element_sibling(), Element::previous_element_sibling).count();
-    let mut files = files(&file_input);
-    if index >= files.len() {
-        return None;
-    }
-    files.remove(index);
-    set_files(&file_input, &files)?;
-
-    // The button is gone with its item; keep the focus in the component
-    control.focus().ok()
+    FileInputHandle::from_element(file_input)
+        .into_with_control()?
+        .remove(&item)
 }
 
 /// A form reset empties the native control. It happens after the event is
@@ -322,10 +523,11 @@ pub fn handle_reset(event: &Event) -> Option<()> {
     dom::set_timeout(
         move || {
             for file_input in dom::existing::select_all_elements(FILE_INPUT_SELECTOR) {
-                if let Some(control) = control_of(&file_input)
-                    && control.form().as_ref() == Some(&form)
+                let handle = FileInputHandle::from_element(file_input);
+                if let Some(handle) = handle.into_with_control()
+                    && handle.control.form().as_ref() == Some(&form)
                 {
-                    apply(&file_input, &control_files(&control));
+                    handle.apply(&handle.control_files());
                 }
             }
         },
@@ -335,144 +537,16 @@ pub fn handle_reset(event: &Event) -> Option<()> {
     .map(drop)
 }
 
-/// The file input and the dropzone a drag event is over, unless the file
-/// input is disabled or the drag carries no files.
-fn drop_target(event: &Event) -> Option<(Element, Element, DataTransfer)> {
-    let target = event.target()?.maybe_into_element()?;
-    let dropzone = target.closest(concatcp!('.', FILE_INPUT_DROPZONE)).ok()??;
-    let file_input = dropzone.closest(FILE_INPUT_SELECTOR).ok()??;
-    if control_of(&file_input)?.disabled() {
-        return None;
-    }
-
-    let transfer = event.dyn_ref::<DragEvent>()?.data_transfer()?;
-    if !transfer.types().includes(&"Files".into(), 0) {
-        return None;
-    }
-
-    Some((file_input, dropzone, transfer))
-}
-
 pub fn handle_drag_over(event: &Event) -> Option<()> {
-    let (file_input, _, transfer) = drop_target(event)?;
-
-    // Without this the browser doesn't consider the dropzone a drop target
-    event.prevent_default();
-    transfer.set_drop_effect("copy");
-    file_input.class_list().add_1(DRAGGING).ok()
+    FileInputDragHandle::from_drag_event(event)?.drag_over(event)
 }
 
 pub fn handle_drag_leave(event: &Event) -> Option<()> {
-    let (file_input, dropzone, _) = drop_target(event)?;
-
-    // Moving between the children of the dropzone is not leaving it
-    let entered = event
-        .dyn_ref::<DragEvent>()?
-        .related_target()
-        .and_then(|related| related.dyn_into::<Node>().ok());
-    if entered.is_some_and(|entered| dropzone.contains(Some(&entered))) {
-        return None;
-    }
-
-    file_input.class_list().remove_1(DRAGGING).ok()
+    FileInputDragHandle::from_drag_event(event)?.drag_leave(event)
 }
 
 pub fn handle_drop(event: &Event) -> Option<()> {
-    let (file_input, _, transfer) = drop_target(event)?;
-
-    event.prevent_default();
-    file_input.class_list().remove_1(DRAGGING).ok();
-
-    // The items are only readable while the event is being dispatched, so the
-    // files and the folder entries are taken out of them right away
-    let mut dropped = Vec::new();
-    let mut directories = Vec::new();
-    let items = transfer.items();
-    for item in (0..items.length()).filter_map(|index| items.get(index)) {
-        if item.kind() != "file" {
-            continue;
-        }
-        match item.webkit_get_as_entry().ok().flatten() {
-            Some(entry) if entry.is_directory() => directories.push(entry),
-            _ => dropped.extend(item.get_as_file().ok().flatten()),
-        }
-    }
-    if dropped.is_empty()
-        && directories.is_empty()
-        && let Some(list) = transfer.files()
-    {
-        dropped.extend((0..list.length()).filter_map(|index| list.get(index)));
-    }
-
-    if directories.is_empty() {
-        return add_dropped(&file_input, dropped);
-    }
-
-    // Reading a folder is asynchronous
-    spawn_local(async move {
-        dropped.extend(read_directories(directories).await);
-        add_dropped(&file_input, dropped);
-    });
-
-    Some(())
-}
-
-fn add_dropped(file_input: &Element, dropped: Vec<File>) -> Option<()> {
-    let control = control_of(file_input)?;
-    let accept = control.accept();
-    let dropped: Vec<File> = dropped
-        .into_iter()
-        .filter(|file| accepts(&accept, &file.name(), &file.type_()))
-        .collect();
-    if dropped.is_empty() {
-        return None;
-    }
-
-    let files = if control.multiple() {
-        merge(files(file_input), dropped)
-    } else {
-        dropped
-    };
-    set_files(file_input, &files)
-}
-
-/// Collects the files of the dropped folders, with the folders nested in them.
-async fn read_directories(directories: Vec<FileSystemEntry>) -> Vec<File> {
-    let mut pending = VecDeque::from(directories);
-    let mut files = Vec::new();
-
-    while let Some(entry) = pending.pop_front() {
-        if entry.is_file() {
-            let entry = entry.unchecked_into::<FileSystemFileEntry>();
-            let file = Promise::new(&mut |resolve, reject| {
-                entry.file_with_callback_and_callback(&resolve, &reject);
-            });
-            if let Ok(file) = JsFuture::from(file).await
-                && let Ok(file) = file.dyn_into()
-            {
-                files.push(file);
-            }
-        } else if entry.is_directory() {
-            let reader = entry.unchecked_into::<FileSystemDirectoryEntry>().create_reader();
-
-            // A reader hands the entries out in batches, until an empty one
-            loop {
-                let batch = Promise::new(&mut |resolve, reject| {
-                    reader.read_entries_with_callback_and_callback(&resolve, &reject).ok();
-                });
-                let Ok(batch) = JsFuture::from(batch).await else {
-                    break;
-                };
-                let batch = batch.unchecked_into::<Array>();
-                if batch.length() == 0 {
-                    break;
-                }
-                pending.extend(batch.iter().map(JsValue::unchecked_into::<FileSystemEntry>));
-            }
-        }
-    }
-
-    files
+    FileInputDragHandle::from_drag_event(event)?.drop(event)
 }
 
 #[cfg(test)]

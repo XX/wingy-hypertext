@@ -4,7 +4,7 @@ use iconic::fontawesome;
 use wasm_dom as dom;
 use wasm_dom::event::EventListener;
 use wasm_dom::existing::access::CastToElement;
-use web_sys::{Element, Event};
+use web_sys::Event;
 use wingy_hypertext::appearance::Appearance::*;
 use wingy_hypertext::attributes::CommonAttributeSetters;
 use wingy_hypertext::attrs;
@@ -20,7 +20,7 @@ use wingy_hypertext::convert::format_bytes;
 use wingy_hypertext::layout::code_example::{CodeExample, CodeExampleButton, CodeExamplePreview, CodeExampleSource};
 use wingy_hypertext::layout::divider::Divider;
 use wingy_hypertext::variant::Variant::*;
-use wingy_hypertext_web::component::file_input::{control_of, files, set_files};
+use wingy_hypertext_web::component::file_input::FileInputHandle;
 use wingy_hypertext_web::util::event;
 
 pub fn overview() -> impl Renderable {
@@ -342,9 +342,8 @@ pub fn overview() -> impl Renderable {
         <Head level=H3 id="custom-validity" anchor=true>
             "Custom Validity"
         </Head>
-        <p>"Use the native "<code>"setCustomValidity()"</code>" of the control ("<code>"file_input::control_of"</code>
-            ") to set a custom error message. This will override standard validation and prevent form "
-            "submission. Clear the error by passing an empty string."
+        <p>"Use the native "<code>"setCustomValidity()"</code>" of the control to set a custom error message. "
+            "This will override standard validation and prevent form submission. Clear the error by passing an empty string."
         </p>
         <CodeExample>
             <CodeExamplePreview resize=true>
@@ -359,11 +358,12 @@ pub fn overview() -> impl Renderable {
             </CodeExamplePreview>
             <CodeExampleSource copy_button=true>
                 <code class="language-rust">r#"
-                    use wingy_hypertext_web::component::file_input::{control_of, files};
+                    use wingy_hypertext_web::component::file_input::FileInputHandle;
 
                     // On the `change` event of the file input
-                    let too_large = files(&file_input).iter().any(|file| file.size() > 500_000.0);
-                    control_of(&file_input)?.set_custom_validity(if too_large {
+                    let handle = FileInputHandle::from_element_with_control(file_input)?;
+                    let too_large = handle.files().iter().any(|file| file.size() > 500_000.0);
+                    handle.control.set_custom_validity(if too_large {
                         "One or more files exceed the 500 kB limit."
                     } else {
                         ""
@@ -449,8 +449,9 @@ pub fn listen_file_input_overview() {
     });
 }
 
-fn describe(file_input: &Element) -> String {
-    let described = files(file_input)
+fn describe(handle: &FileInputHandle) -> String {
+    let described = handle
+        .files()
         .iter()
         .map(|file| format!("{} ({})", file.name(), format_bytes(file.size() as u64)))
         .collect::<Vec<_>>();
@@ -466,17 +467,18 @@ fn work_with_files(event: &Event) -> Option<()> {
     let button = event.target()?.maybe_into_element()?.closest(".button").ok()??;
     let demo = button.closest(".file-input-files-demo").ok()??;
     let file_input = demo.query_selector(".file-input").ok()??;
+    let handle = FileInputHandle::from_element_with_control(file_input)?;
     let classes = button.class_list();
 
     if classes.contains("file-input-demo-reverse") {
-        let mut reversed = files(&file_input);
+        let mut reversed = handle.files();
         reversed.reverse();
-        set_files(&file_input, &reversed);
+        handle.set_files(&reversed);
     } else if classes.contains("file-input-demo-clear") {
-        set_files(&file_input, &[]);
+        handle.set_files(&[]);
     } else if classes.contains("file-input-demo-log") {
         let output = demo.query_selector(".file-input-demo-output").ok()??;
-        output.set_text_content(Some(&format!("Selected files: {}", describe(&file_input))));
+        output.set_text_content(Some(&format!("Selected files: {}", describe(&handle))));
     }
 
     Some(())
@@ -488,9 +490,10 @@ fn limit_size(event: &Event) -> Option<()> {
     let control = event.target()?.maybe_into_element()?;
     control.closest(".file-input-validity-demo").ok()??;
     let file_input = control.closest(".file-input").ok()??;
+    let handle = FileInputHandle::from_element_with_control(file_input)?;
 
-    let too_large = files(&file_input).iter().any(|file| file.size() > MAX_SIZE);
-    control_of(&file_input)?.set_custom_validity(if too_large {
+    let too_large = handle.files().iter().any(|file| file.size() > MAX_SIZE);
+    handle.control.set_custom_validity(if too_large {
         "One or more files exceed the 500 kB limit."
     } else {
         ""
@@ -507,8 +510,10 @@ fn report_submit(event: &Event) -> Option<()> {
     event.prevent_default();
 
     let file_input = form.query_selector(".file-input").ok()??;
+    let handle = FileInputHandle::from_element_with_control(file_input)?;
+
     let output = form.query_selector(".file-input-demo-output").ok()??;
-    output.set_text_content(Some(&format!("Submitted: {}", describe(&file_input))));
+    output.set_text_content(Some(&format!("Submitted: {}", describe(&handle))));
 
     Some(())
 }
