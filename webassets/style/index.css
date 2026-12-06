@@ -34,6 +34,7 @@
 @import url("helpers/popup.css");
 
 @import url("utils/icon.css");
+@import url("utils/no_transition.css");
 @import url("utils/scroll_lock.css");
 
 html {

@@ -150,6 +150,7 @@ pub const LIGHT: &str = "wa-light";
 pub const LISTBOX: &str = "listbox";
 pub const MULTIPLE: &str = "multiple";
 pub const NO_ANIMATION: &str = "no-animation";
+pub const NO_TRANSITION: &str = "no-transition";
 pub const OPEN: &str = "open";
 pub const OPTION: &str = "option";
 pub const OPTION_LABEL: &str = "option-label";

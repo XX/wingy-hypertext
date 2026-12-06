@@ -4,8 +4,9 @@
 
 use wasm_dom as dom;
 use wasm_dom::event::EventListener;
-use web_sys::MediaQueryList;
-use wingy_hypertext::class::DARK;
+use wasm_dom::existing::access::CastToHtmlElement;
+use web_sys::{Element, MediaQueryList};
+use wingy_hypertext::class::{DARK, NO_TRANSITION};
 use wingy_hypertext::component::color_scheme_selector::ColorScheme;
 
 use crate::util::event;
@@ -48,17 +49,47 @@ pub fn set_color_scheme(scheme: ColorScheme) {
     if let Some(storage) = dom::existing::local_storage() {
         storage.set_item(STORAGE_KEY, scheme.as_ref()).ok();
     }
-    apply_color_scheme(scheme);
 
-    event::dispatch(&dom::existing::document_element(), event::COLOR_SCHEME_CHANGE, true).ok();
+    // The listeners of the event restyle the page as well — the code examples
+    // drop their overrides — so they run with the transitions still off
+    let root = dom::existing::document_element();
+    without_transitions(&root, || {
+        apply_color_scheme(scheme);
+        event::dispatch(&root, event::COLOR_SCHEME_CHANGE, true).ok();
+    });
+}
+
+/// Runs `change` — a switch of the color scheme of `root` — with the CSS
+/// transitions inside `root` turned off, so the elements that transition their
+/// colors switch together with the surfaces around them instead of fading in
+/// behind them.
+pub fn without_transitions(root: &Element, change: impl FnOnce()) {
+    let classes = root.class_list();
+
+    // Already inside a switch of this root: its transitions are off
+    if classes.contains(NO_TRANSITION) {
+        return change();
+    }
+
+    classes.add_1(NO_TRANSITION).ok();
+    change();
+
+    // Reading a layout property makes the browser apply the new styles now,
+    // while the transitions are off; once it has, turning them back on starts
+    // nothing, because no color changes at that point
+    if let Some(root) = root.maybe_as_html() {
+        let _ = root.offset_height();
+    }
+    classes.remove_1(NO_TRANSITION).ok();
 }
 
 /// Toggles the `wa-dark` class on the document element to match `scheme`.
 pub fn apply_color_scheme(scheme: ColorScheme) {
-    dom::existing::document_element()
-        .class_list()
-        .toggle_with_force(DARK, is_dark(scheme))
-        .ok();
+    let root = dom::existing::document_element();
+
+    without_transitions(&root, || {
+        root.class_list().toggle_with_force(DARK, is_dark(scheme)).ok();
+    });
 }
 
 /// Applies the stored scheme and keeps an `auto` one in step with the system

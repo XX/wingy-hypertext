@@ -12,6 +12,7 @@ use web_sys::{AddEventListenerOptions, Animation, Element, Event, HtmlElement, M
 use wingy_hypertext::class::{DARK, LIGHT};
 
 use crate::util::animate::{linear_animate, prefers_reduced_motion};
+use crate::util::color_scheme::without_transitions;
 use crate::util::convert::{bool_to_str, parse_duration_millis, parse_float};
 use crate::util::event;
 
@@ -119,14 +120,22 @@ pub fn toggle_preview_color_scheme(button: &Element) -> Option<()> {
     let dark = classes.contains(DARK)
         || (!classes.contains(LIGHT) && dom::existing::document_element().class_list().contains(DARK));
 
-    classes.remove_2(DARK, LIGHT).ok();
-    classes.add_1(if dark { LIGHT } else { DARK }).ok();
+    without_transitions(&preview, || {
+        classes.remove_2(DARK, LIGHT).ok();
+        classes.add_1(if dark { LIGHT } else { DARK }).ok();
+    });
 
     Some(())
 }
 
 /// Drops the color scheme overrides of all previews, so they follow the page again.
 pub fn reset_preview_color_schemes() {
+    let root = dom::existing::document_element();
+
+    without_transitions(&root, reset_previews);
+}
+
+fn reset_previews() {
     for preview in dom::existing::select_all_elements(".code-example-preview.wa-dark, .code-example-preview.wa-light") {
         preview.class_list().remove_2(DARK, LIGHT).ok();
     }

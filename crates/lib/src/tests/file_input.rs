@@ -34,7 +34,7 @@ fn default() {
             </div>
         "#,
         fontawesome_ext::regular::Upload.render().as_inner(),
-        fontawesome::solid::File.render().as_inner(),
+        fontawesome::regular::File.render().as_inner(),
         fontawesome::solid::Xmark.render().as_inner(),
     )
     .lines()

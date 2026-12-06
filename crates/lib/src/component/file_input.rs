@@ -139,7 +139,7 @@ impl<'a> Renderable for FileInput<'a> {
                 <template>
                     <div class=FILE_INPUT_FILE role="listitem">
                         <span class=FILE_INPUT_FILE_THUMBNAIL>
-                            <span class=(FILE_INPUT_FILE_ICON, " ", ICON)>(fontawesome::solid::File)</span>
+                            <span class=(FILE_INPUT_FILE_ICON, " ", ICON)>(fontawesome::regular::File)</span>
                         </span>
                         <span class=FILE_INPUT_FILE_DETAILS>
                             <span class=FILE_INPUT_FILE_NAME></span>
