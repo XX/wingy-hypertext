@@ -13,6 +13,7 @@ pub mod divider;
 pub mod drawer;
 pub mod dropdown;
 pub mod dyn_renderable;
+pub mod file_input;
 pub mod head;
 pub mod input;
 pub mod page;

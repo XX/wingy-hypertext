@@ -30,3 +30,25 @@ pub fn percentage(value: f64, min: f64, max: f64) -> f64 {
 pub fn utf16_len(value: &str) -> usize {
     value.chars().map(char::len_utf16).sum()
 }
+
+/// Formats a number of bytes with a decimal unit and three significant digits,
+/// as `wa-format-bytes` does: `1.5 MB`, `12 kB`, `100 B`.
+pub fn format_bytes(bytes: u64) -> String {
+    const UNITS: [&str; 6] = ["B", "kB", "MB", "GB", "TB", "PB"];
+
+    let mut value = bytes as f64;
+    let mut unit = 0;
+    while value >= 1000.0 && unit < UNITS.len() - 1 {
+        value /= 1000.0;
+        unit += 1;
+    }
+
+    let factor = match value {
+        value if value >= 100.0 => 1.0,
+        value if value >= 10.0 => 10.0,
+        _ => 100.0,
+    };
+    let rounded = (value * factor).round() / factor;
+
+    format!("{} {}", number_to_string(rounded), UNITS[unit])
+}

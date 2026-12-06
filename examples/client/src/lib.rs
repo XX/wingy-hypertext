@@ -24,6 +24,7 @@ use wingy_hypertext_web::component::color_scheme_selector::{
     init_color_scheme_selectors, listen_color_scheme_selector,
 };
 use wingy_hypertext_web::component::dropdown::{init_dropdowns, listen_dropdowns};
+use wingy_hypertext_web::component::file_input::{init_file_inputs, listen_file_inputs};
 use wingy_hypertext_web::component::rating::listen_ratings;
 use wingy_hypertext_web::component::select::{init_selects, listen_selects};
 use wingy_hypertext_web::component::slider::{init_sliders, listen_sliders};
@@ -56,6 +57,7 @@ pub fn init() {
     listen_click_actions();
     listen_close_callout();
     listen_dropdowns();
+    listen_file_inputs();
     listen_selects();
     listen_ratings();
     listen_sliders();
@@ -75,6 +77,7 @@ pub fn init() {
     layout::accordion::listen_accordion_overview();
     layout::dialog::listen_dialog_overview();
     component::dropdown::listen_dropdown_overview();
+    component::file_input::listen_file_input_overview();
     component::radio_group::listen_radio_group_overview();
     component::rating::listen_rating_overview();
     component::slider::listen_slider_overview();
@@ -87,6 +90,7 @@ pub fn reinit() {
     init_page_element();
     init_scroll_to_anchor();
     init_dropdowns();
+    init_file_inputs();
     init_color_scheme_selectors();
     init_checkboxes();
     init_selects();
@@ -130,6 +134,7 @@ fn main_section(route_path: &str) -> impl Renderable {
             "divider" => (layout::divider::overview()),
             "dropdown" => (component::dropdown::overview()),
             "drawer" => (layout::drawer::overview()),
+            "file-input" => (component::file_input::overview()),
             "input" => (component::input::overview()),
             "popup" => (helper::popup::overview()),
             "radio" => (component::radio::overview()),
@@ -292,6 +297,16 @@ pub fn render_root(url_path: &str) -> String {
                             hx-push-url="true"
                         >
                             <span>"Dropdown"</span>
+                        </a>
+                        <a
+                            class=FLANK
+                            href="/file-input"
+                            hx-get="/file-input"
+                            hx-target=".main-content"
+                            hx-swap="innerHTML"
+                            hx-push-url="true"
+                        >
+                            <span>"File Input"</span>
                         </a>
                         <a
                             class=FLANK

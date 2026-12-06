@@ -7,6 +7,7 @@ pub mod checkbox_group;
 pub mod color_scheme_selector;
 pub mod copy_button;
 pub mod dropdown;
+pub mod file_input;
 pub mod input;
 pub mod radio;
 pub mod radio_group;

@@ -5,6 +5,8 @@ use wingy_hypertext::appearance::Appearance::*;
 use wingy_hypertext::attributes::CommonAttributeSetters;
 use wingy_hypertext::attrs;
 use wingy_hypertext::class::{DETAILS_COLLAPSE_ICON, DETAILS_EXPAND_ICON, DETAILS_ICON, DETAILS_SUMMARY, STACK};
+use wingy_hypertext::component::checkbox::Checkbox;
+use wingy_hypertext::component::checkbox_group::CheckboxGroup;
 use wingy_hypertext::component::head::Head;
 use wingy_hypertext::component::head::HeadLevel::*;
 use wingy_hypertext::icon_placement::ExpandIconPlacement::*;
@@ -349,6 +351,38 @@ pub fn overview() -> impl Renderable {
                             "they all share the same name and only one will be open at a time."
                         </Details>
                     </div>
+                "#</code>
+            </CodeExampleSource>
+            <CodeExampleButton color_scheme=true direction=true>"Code"</CodeExampleButton>
+        </CodeExample>
+
+        <Head level=H3 id="form-controls" anchor=true>
+            "Form Controls"
+        </Head>
+        <p>"Details can hold form controls, which is handy for collapsible filters or advanced settings. "
+            "Collapsed controls stay in the form and keep their values."
+        </p>
+        <CodeExample>
+            <CodeExamplePreview resize=true>
+                <Details summary="Filters">
+                    <CheckboxGroup label="Categories" hint="Choose as many as you like.">
+                        <Checkbox name="books" checked=true>"Books"</Checkbox>
+                        <Checkbox name="music">"Music"</Checkbox>
+                        <Checkbox name="movies">"Movies"</Checkbox>
+                        <Checkbox name="games">"Games"</Checkbox>
+                    </CheckboxGroup>
+                </Details>
+            </CodeExamplePreview>
+            <CodeExampleSource copy_button=true>
+                <code class="language-html">r#"
+                    <Details summary="Filters">
+                        <CheckboxGroup label="Categories" hint="Choose as many as you like.">
+                            <Checkbox name="books" checked=true>"Books"</Checkbox>
+                            <Checkbox name="music">"Music"</Checkbox>
+                            <Checkbox name="movies">"Movies"</Checkbox>
+                            <Checkbox name="games">"Games"</Checkbox>
+                        </CheckboxGroup>
+                    </Details>
                 "#</code>
             </CodeExampleSource>
             <CodeExampleButton color_scheme=true direction=true>"Code"</CodeExampleButton>

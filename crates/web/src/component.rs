@@ -3,6 +3,7 @@ pub mod checkbox;
 pub mod color_scheme_selector;
 pub mod copy_button;
 pub mod dropdown;
+pub mod file_input;
 pub mod head;
 pub mod rating;
 pub mod select;
