@@ -17,6 +17,22 @@ use crate::helper::popup::{Popup, PopupBody, PopupPlacement};
 use crate::variant::Variant;
 use crate::{convert, span_component};
 
+/// The attribute that makes an element the area of a context menu: its value is
+/// the `id` of the [`Dropdown`] that opens where the pointer is, on the right
+/// button, a long press or the menu key.
+///
+/// ```ignore
+/// rsx! {
+///     <Card attrs=(attrs![CONTEXT_MENU_ATTR = &"file-menu"])>"A file"</Card>
+///     <Dropdown id="file-menu">
+///         <DropdownMenu>…</DropdownMenu>
+///     </Dropdown>
+/// }
+/// ```
+///
+/// On a plain element it is written as is: `<div data-context-menu="file-menu">`.
+pub const CONTEXT_MENU_ATTR: &str = "data-context-menu";
+
 /// The dropdown's size, applied as the corresponding `size-*` class. Dropdowns
 /// are sized relative to the current font size, so the size can also be set
 /// with a `font-size` style or a `size-*` class on any ancestor element.
@@ -69,6 +85,14 @@ impl DropdownSize {
 /// Selecting an item dispatches a cancelable bubbling `wg-select` event on the
 /// dropdown; canceling it keeps the menu open. Opening and closing dispatch
 /// `wg-show`/`wg-hide` and `wg-after-show`/`wg-after-hide`.
+///
+/// A dropdown with an `id` is also a context menu: any element carrying
+/// [`CONTEXT_MENU_ATTR`] with that id is an area that opens the menu at the
+/// pointer instead of the menu of the browser. The dropdown may keep its
+/// trigger — the menu then opens either way — or have none, and it may be
+/// rendered inside of its area or anywhere else; several areas may share one
+/// dropdown. While the menu is open on an area, the area has the
+/// `context-menu-open` class and is the `detail.area` of `wg-select`.
 #[derive(AsRef, AsMut, Props)]
 #[const_str(CLASS = DROPDOWN)]
 #[props(builder)]

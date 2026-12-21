@@ -37,6 +37,39 @@
   font-size: var(--wa-font-size-smaller);
 }
 
+/* Context menu demos: the areas the menus open on */
+.context-menu-demo-area,
+.context-menu-demo-tile {
+  border: var(--wa-border-width-s) dashed var(--wa-color-surface-border);
+  border-radius: var(--wa-border-radius-m);
+  cursor: context-menu;
+}
+
+.context-menu-demo-area {
+  padding: var(--wa-space-2xl);
+  text-align: center;
+}
+
+.context-menu-demo-tiles {
+  display: flex;
+  gap: var(--wa-space-m);
+}
+
+.context-menu-demo-tile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wa-space-m);
+  min-width: 10em;
+  padding: var(--wa-space-m);
+}
+
+.context-menu-demo-area.context-menu-open,
+.context-menu-demo-tile.context-menu-open {
+  border-style: solid;
+  border-color: var(--wa-color-brand-border-loud);
+}
+
 /* Tooltip demos: the grid of anchors showing every placement */
 .tooltip-placement-example {
   width: 250px;

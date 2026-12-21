@@ -4,7 +4,17 @@
 //! interaction. The menu is anchored with the popup helper (`helper::popup`),
 //! and the state lives entirely in the DOM (classes and attributes), matching
 //! the markup produced by `wingy_hypertext::component::dropdown`.
+//!
+//! A dropdown is also a context menu: an element carrying
+//! `data-context-menu="<dropdown id>"` is an area that opens the dropdown where
+//! the pointer is on `contextmenu` — the right button, a long press, the menu
+//! key. The same dropdown may still have its trigger, and may have none at all.
+//! A long press is also timed here, for the engines that report none (WebKit on
+//! iOS): whichever comes first opens the menu.
 
+use std::cell::Cell;
+
+use const_format::concatcp;
 use js_sys::Object;
 use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::spawn_local;
@@ -12,7 +22,9 @@ use wasm_dom as dom;
 use wasm_dom::correct::JsObjectAccess;
 use wasm_dom::correct::access::{CastToElement, CastToHtmlElement};
 use wasm_dom::event::EventListener;
-use web_sys::{AddEventListenerOptions, Element, Event, KeyboardEvent};
+use web_sys::{AddEventListenerOptions, Element, Event, HtmlElement, KeyboardEvent, MouseEvent, PointerEvent};
+use wingy_hypertext::class::CONTEXT_MENU_OPEN;
+use wingy_hypertext::component::dropdown::CONTEXT_MENU_ATTR;
 
 use crate::helper::popup;
 use crate::util::animate::animate_with_class;
@@ -29,6 +41,47 @@ const SUBMENU_PLACEMENT: &str = "right-start";
 const SUBMENU_PLACEMENT_RTL: &str = "left-start";
 const SUBMENU_SKIDDING: f64 = -5.0;
 const SUBMENU_PADDING: f64 = 8.0;
+
+const CONTEXT_AREA_SELECTOR: &str = concatcp!('[', CONTEXT_MENU_ATTR, ']');
+const CONTEXT_AREA_OPEN_SELECTOR: &str = concatcp!('.', CONTEXT_MENU_OPEN);
+
+/// How long a finger stays down before it asks for a context menu: a little
+/// over what the browsers that report a long press themselves take, so their
+/// `contextmenu` comes first and this is only the fallback.
+const LONG_PRESS_MS: i32 = 600;
+
+/// How far a finger may drift during a long press, in pixels, before it is a
+/// drag or a scroll instead.
+const LONG_PRESS_SLOP: f64 = 10.0;
+
+/// A finger that is down on a context menu area: the timer that opens the menu
+/// when it stays, and where it went down.
+#[derive(Copy, Clone)]
+struct LongPress {
+    timer: i32,
+    point: (f64, f64),
+}
+
+thread_local! {
+    static LONG_PRESS: Cell<Option<LongPress>> = const { Cell::new(None) };
+
+    /// Whether the last press was not of a mouse: a finger or a pen, whose long
+    /// press is what asks for a context menu.
+    static TOUCH_PRESS: Cell<bool> = const { Cell::new(false) };
+
+    /// Set while the finger that opened a context menu by a long press is still
+    /// down. Lifting it is not a choice: until the next press or key, a click on
+    /// the menu or on its area is dropped and the menu is not closed as if the
+    /// press were outside of it.
+    static RELEASE_GUARD: Cell<bool> = const { Cell::new(false) };
+}
+
+/// What a dropdown is opened by as a context menu: the area it was asked for on
+/// and the point of the viewport to open at.
+struct Context {
+    area: Element,
+    point: (f64, f64),
+}
 
 // The menu of the dropdown itself (not of a nested one).
 fn menu(dropdown: &Element) -> Option<Element> {
@@ -136,14 +189,75 @@ fn current_menu(dropdown: &Element) -> Option<Element> {
 }
 
 //
+// Context menu
+//
+
+/// The area the dropdown is open on as a context menu: it carries the
+/// `context-menu-open` class meanwhile, which is also there for styling it.
+pub fn context_area(dropdown: &Element) -> Option<Element> {
+    let id = dropdown.id();
+    if id.is_empty() {
+        return None;
+    }
+    dom::correct::select_all_elements(CONTEXT_AREA_OPEN_SELECTOR)
+        .find(|area| area.get_attribute(CONTEXT_MENU_ATTR).as_deref() == Some(id.as_str()))
+}
+
+fn unmark_context_area(dropdown: &Element) {
+    if let Some(area) = context_area(dropdown) {
+        area.class_list().remove_1(CONTEXT_MENU_OPEN).ok();
+    }
+}
+
+/// Anchors the menu to the point of `context` and marks its area, or anchors it
+/// back to the trigger: every opening sets it anew, so a point never outlives
+/// the opening it was for.
+fn set_context(dropdown: &Element, context: Option<&Context>) {
+    unmark_context_area(dropdown);
+    if let Some(host) = popup_host(dropdown) {
+        popup::set_anchor_point(&host, context.map(|context| context.point));
+    }
+    if let Some(context) = context {
+        context.area.class_list().add_1(CONTEXT_MENU_OPEN).ok();
+    }
+}
+
+/// What gets the focus back when the menu closes: the area of a context menu,
+/// the trigger otherwise. An area that is not focusable just doesn't take it.
+fn focus_target(dropdown: &Element) -> Option<HtmlElement> {
+    context_area(dropdown)
+        .or_else(|| trigger(dropdown))
+        .and_then(CastToHtmlElement::maybe_into_html)
+}
+
+/// The point a context menu asked for by `event` on `area` opens at: where the
+/// pointer is, or the start corner under the area when the event has no pointer
+/// in it — the menu key reports the focused element or nothing at all.
+fn context_point(event: &Event, area: &Element) -> (f64, f64) {
+    let rect = area.get_bounding_client_rect();
+    let pointer = event
+        .dyn_ref::<MouseEvent>()
+        .map(|mouse| (mouse.client_x(), mouse.client_y()))
+        .filter(|(x, y)| (rect.left()..=rect.right()).contains(x) && (rect.top()..=rect.bottom()).contains(y));
+
+    pointer.unwrap_or_else(|| (if is_rtl(area) { rect.right() } else { rect.left() }, rect.bottom()))
+}
+
+//
 // Opening and closing
 //
 
-/// Shows the menu, animating it in unless the `wg-show` event is canceled.
-async fn show(dropdown: Element) -> Option<()> {
+/// Shows the menu, animating it in unless the `wg-show` event is canceled: at
+/// the trigger, or at the point of `context`.
+async fn show(dropdown: Element, context: Option<Context>) -> Option<()> {
     let menu = menu(&dropdown)?;
     if is_open(&dropdown) {
-        return None;
+        // An open menu asked for at another point moves there.
+        let context = context?;
+        set_context(&dropdown, Some(&context));
+        popup::reposition(&popup_host(&dropdown)?);
+        set_active_item(&dropdown, enabled_items(&menu).next().as_ref());
+        return Some(());
     }
 
     // A canceled `wg-show` keeps the dropdown closed.
@@ -153,13 +267,17 @@ async fn show(dropdown: Element) -> Option<()> {
 
     close_dropdowns_outside(Some(&dropdown));
 
+    set_context(&dropdown, context.as_ref());
     dropdown.class_list().add_1("open").ok();
     if let Some(trigger) = trigger(&dropdown) {
         trigger.set_attribute("aria-expanded", "true").ok();
     }
 
     // Unhide the menu before activating the popup so the positioning logic
-    // measures the real dimensions.
+    // measures the real dimensions. A menu that is still fading out — the press
+    // of the right button closes it, the context menu event opens it anew —
+    // stops doing so.
+    menu.class_list().remove_1("hide").ok();
     menu.remove_attribute("hidden").ok();
     if let Some(host) = popup_host(&dropdown) {
         popup::set_popup_active(&host, true);
@@ -189,8 +307,10 @@ async fn hide(dropdown: Element, source: Element) -> Option<()> {
         return None;
     }
 
+    RELEASE_GUARD.set(false);
     close_all_submenus(&dropdown);
     dropdown.class_list().remove_1("open").ok();
+    unmark_context_area(&dropdown);
     set_active_item(&dropdown, None);
     if let Some(trigger) = trigger(&dropdown) {
         trigger.set_attribute("aria-expanded", "false").ok();
@@ -203,6 +323,8 @@ async fn hide(dropdown: Element, source: Element) -> Option<()> {
         menu.set_attribute("hidden", "").ok();
         if let Some(host) = popup_host(&dropdown) {
             popup::set_popup_active(&host, false);
+            // The menu stays at its point while it fades out.
+            popup::set_anchor_point(&host, None);
         }
     }
 
@@ -217,10 +339,25 @@ pub fn set_dropdown_open(dropdown: &Element, open: bool, source: &Element) {
     let source = source.clone();
     spawn_local(async move {
         if open {
-            show(dropdown).await;
+            show(dropdown, None).await;
         } else {
             hide(dropdown, source).await;
         }
+    });
+}
+
+/// Opens the dropdown as the context menu of `area` at `point` of the viewport;
+/// one that is open already moves there. The area gets the `context-menu-open`
+/// class while the menu is open, is reported as `detail.area` of `wg-select`,
+/// and takes the focus back when the menu closes.
+pub fn open_context_menu(dropdown: &Element, area: &Element, point: (f64, f64)) {
+    let dropdown = dropdown.clone();
+    let context = Context {
+        area: area.clone(),
+        point,
+    };
+    spawn_local(async move {
+        show(dropdown, Some(context)).await;
     });
 }
 
@@ -396,12 +533,16 @@ pub fn make_selection(dropdown: &Element, item: &Element) -> Option<()> {
     if let Some(value) = item.get_attribute("data-value") {
         detail.set("value", value);
     }
+    if let Some(area) = context_area(dropdown) {
+        detail.set("area", area);
+    }
 
     let selected = event::dispatch_custom(dropdown, event::SELECT, true, true, detail.as_ref()).unwrap_or(true);
     if selected {
+        let focus_target = focus_target(dropdown);
         set_dropdown_open(dropdown, false, item);
-        if let Some(trigger) = trigger(dropdown).and_then(CastToHtmlElement::maybe_into_html) {
-            focus_without_scroll(&trigger);
+        if let Some(focus_target) = focus_target {
+            focus_without_scroll(&focus_target);
         }
     }
 
@@ -441,8 +582,144 @@ pub fn handle_click(event: &Event) -> Option<()> {
     Some(())
 }
 
+fn is_in_menu(target: &Element) -> bool {
+    target
+        .closest(".dropdown-menu, .dropdown-submenu")
+        .ok()
+        .flatten()
+        .is_some()
+}
+
+/// The context menu area `target` is in and the dropdown it names. A menu is
+/// not an area, even when its dropdown is rendered inside of one.
+fn context_menu_of(target: &Element) -> Option<(Element, Element)> {
+    if is_in_menu(target) {
+        return None;
+    }
+
+    let area = target.closest(CONTEXT_AREA_SELECTOR).ok()??;
+    let id = area.get_attribute(CONTEXT_MENU_ATTR)?;
+    let dropdown = dom::correct::document()
+        .get_element_by_id(&id)
+        .filter(|dropdown| dropdown.class_list().contains("dropdown"))?;
+
+    Some((area, dropdown))
+}
+
+/// Opens the dropdown of the context menu area the event is on, where the
+/// pointer is, instead of the menu of the browser.
+pub fn handle_contextmenu(event: &Event) -> Option<()> {
+    // The browser reports the long press itself: nothing to time.
+    cancel_long_press();
+
+    let target = event.target()?.maybe_into_element()?;
+
+    if is_in_menu(&target) {
+        let dropdown = target.closest(".dropdown").ok()??;
+        if context_area(&dropdown).is_some() {
+            event.prevent_default();
+        }
+        return Some(());
+    }
+
+    let (area, dropdown) = context_menu_of(&target)?;
+
+    event.prevent_default();
+    RELEASE_GUARD.set(TOUCH_PRESS.get());
+    open_context_menu(&dropdown, &area, context_point(event, &area));
+
+    Some(())
+}
+
+/// Forgets the finger that is down: it has moved, has been lifted, or the
+/// browser has reported its long press.
+pub fn cancel_long_press() {
+    if let Some(long_press) = LONG_PRESS.take() {
+        dom::correct::window().clear_timeout_with_handle(long_press.timer);
+    }
+}
+
+/// Times the long press of a finger that went down on a context menu area: the
+/// menu opens where it is, unless the browser asks for it first.
+fn start_long_press(pointer: &PointerEvent) -> Option<()> {
+    if !pointer.is_primary() {
+        return None;
+    }
+
+    let target = pointer.target()?.maybe_into_element()?;
+    let (area, dropdown) = context_menu_of(&target)?;
+    let point = (pointer.client_x(), pointer.client_y());
+
+    let timer = dom::set_timeout(
+        move || {
+            LONG_PRESS.set(None);
+            RELEASE_GUARD.set(true);
+            open_context_menu(&dropdown, &area, point);
+        },
+        LONG_PRESS_MS,
+    )
+    .ok()?;
+    LONG_PRESS.set(Some(LongPress { timer, point }));
+
+    Some(())
+}
+
+/// Remembers what the press is of, and ends the wait for the finger of a long
+/// press to be lifted: this is a press of its own. A finger starts its own long
+/// press.
+pub fn handle_pointerdown(event: &Event) -> Option<()> {
+    RELEASE_GUARD.set(false);
+    cancel_long_press();
+
+    let pointer: &PointerEvent = event.dyn_ref()?;
+    let is_touch = pointer.pointer_type() != "mouse";
+    TOUCH_PRESS.set(is_touch);
+    if is_touch {
+        start_long_press(pointer);
+    }
+
+    Some(())
+}
+
+/// A finger that drifts away is not pressing long.
+pub fn handle_pointermove(event: &Event) -> Option<()> {
+    let long_press = LONG_PRESS.get()?;
+    let pointer: &PointerEvent = event.dyn_ref()?;
+    let (x, y) = long_press.point;
+
+    if (pointer.client_x() - x).hypot(pointer.client_y() - y) > LONG_PRESS_SLOP {
+        cancel_long_press();
+    }
+
+    Some(())
+}
+
+/// Drops the click of the finger lifted after the long press that opened a
+/// context menu, on the menu or on its area: it has chosen nothing.
+pub fn handle_release_click(event: &Event) -> Option<()> {
+    if !RELEASE_GUARD.replace(false) {
+        return None;
+    }
+
+    let target = event.target()?.maybe_into_element()?;
+    let is_of_menu = open_dropdowns().any(|dropdown| {
+        dropdown.contains(Some(&target)) || context_area(&dropdown).is_some_and(|area| area.contains(Some(&target)))
+    });
+    if is_of_menu {
+        event.prevent_default();
+        event.stop_propagation();
+    }
+
+    Some(())
+}
+
 /// Closes the dropdowns the pointer went down outside of.
 pub fn handle_mousedown(event: &Event) -> Option<()> {
+    // The mouse events a browser makes up for a lifted finger are not a press.
+    if RELEASE_GUARD.get() {
+        return None;
+    }
+
     let target = event.target().and_then(|target| target.maybe_into_element());
     close_dropdowns_outside(target.as_ref());
     Some(())
@@ -487,9 +764,10 @@ pub fn handle_keydown(event: &Event) -> Option<()> {
                 close_submenu(item).await;
             });
         } else {
+            let focus_target = focus_target(&dropdown);
             set_dropdown_open(&dropdown, false, &dropdown.clone());
-            if let Some(trigger) = trigger(&dropdown).and_then(|trigger| trigger.maybe_into_html()) {
-                focus_without_scroll(&trigger);
+            if let Some(focus_target) = focus_target {
+                focus_without_scroll(&focus_target);
             }
         }
         return Some(());
@@ -641,6 +919,11 @@ pub fn init_dropdowns() {
         return;
     };
 
+    // No menu is open after a render, so no area has one.
+    for area in dom::correct::select_all_elements(CONTEXT_AREA_OPEN_SELECTOR) {
+        area.class_list().remove_1(CONTEXT_MENU_OPEN).ok();
+    }
+
     for dropdown in dom::elements(dropdowns) {
         dropdown.class_list().remove_1("open").ok();
         close_all_submenus(&dropdown);
@@ -652,6 +935,7 @@ pub fn init_dropdowns() {
         }
         if let Some(host) = popup_host(&dropdown) {
             popup::set_popup_active(&host, false);
+            popup::set_anchor_point(&host, None);
         }
         if let Some(trigger) = trigger(&dropdown) {
             trigger.set_attribute("aria-haspopup", "menu").ok();
@@ -680,8 +964,40 @@ pub fn listen_dropdowns() {
         handle_mouseover(&event);
     });
     document.add_steady_event_listener("keydown", |event| {
+        RELEASE_GUARD.set(false);
         handle_keydown(&event);
     });
+    document.add_steady_event_listener("contextmenu", |event| {
+        handle_contextmenu(&event);
+    });
+
+    // Before anything on the page hears of the press or of the click.
+    let capture = AddEventListenerOptions::new();
+    capture.set_capture(true);
+    document.add_steady_event_listener_with_options(
+        "pointerdown",
+        |event| {
+            handle_pointerdown(&event);
+        },
+        &capture,
+    );
+    document.add_steady_event_listener_with_options(
+        "click",
+        |event| {
+            handle_release_click(&event);
+        },
+        &capture,
+    );
+    document.add_steady_event_listener_with_options(
+        "pointermove",
+        |event| {
+            handle_pointermove(&event);
+        },
+        &capture,
+    );
+    for lifted in ["pointerup", "pointercancel"] {
+        document.add_steady_event_listener_with_options(lifted, |_| cancel_long_press(), &capture);
+    }
 
     // Scroll events don't bubble, but they do capture, so a capturing listener
     // on the window sees scrolling of any nested container too.
@@ -692,6 +1008,8 @@ pub fn listen_dropdowns() {
     window.add_steady_event_listener_with_options(
         "scroll",
         |_| {
+            // The finger that is down is scrolling.
+            cancel_long_press();
             reposition_open_submenus();
         },
         &options,

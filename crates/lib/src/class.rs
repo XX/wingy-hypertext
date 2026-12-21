@@ -56,6 +56,7 @@ pub const CODE_EXAMPLE_THEME_LIGHT: &str = "code-example-theme-light";
 pub const CODE_EXAMPLE_TOGGLE: &str = "code-example-toggle";
 pub const COLOR_SCHEME_SELECTOR: &str = "color-scheme-selector";
 pub const COMBOBOX: &str = "combobox";
+pub const CONTEXT_MENU_OPEN: &str = "context-menu-open";
 pub const CONTROL: &str = "control";
 pub const COPY_BUTTON: &str = "copy-button";
 pub const COPY_BUTTON_COPY: &str = "copy-button-copy";

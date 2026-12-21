@@ -3,9 +3,12 @@ use hypertext::{RenderableExt, rsx};
 use iconic::{fontawesome, fontawesome_ext};
 
 use crate::attributes::CommonAttributeSetters;
+use crate::attrs;
+use crate::component::button::Button;
 use crate::component::dropdown::DropdownSize::Small;
 use crate::component::dropdown::{
-    Dropdown, DropdownItem, DropdownItemDetails, DropdownItemIcon, DropdownItemLabel, DropdownMenu, DropdownSubmenu,
+    CONTEXT_MENU_ATTR, Dropdown, DropdownItem, DropdownItemDetails, DropdownItemIcon, DropdownItemLabel, DropdownMenu,
+    DropdownSubmenu,
 };
 use crate::helper::popup::PopupPlacement::TopEnd;
 use crate::variant::Variant::Danger;
@@ -235,4 +238,34 @@ fn additional_attributes() {
 
     let dropdown = Dropdown::builder().id("the-dropdown").class("test");
     assert_eq!(dropdown.render().as_inner(), &expected);
+}
+
+#[test]
+fn context_menu() {
+    // A dropdown without a trigger: it opens as a context menu only.
+    let expected = dropdown(
+        r#"id="file-menu" class="dropdown""#,
+        r#"data-placement="bottom-start""#,
+        &menu(concat!(
+            r#"<div class="dropdown-item neutral" role="menuitem" tabindex="-1" data-value="open">"#,
+            r#"<span class="dropdown-item-label">Open</span></div>"#,
+        )),
+    );
+
+    let dropdown = rsx! {
+        <Dropdown id="file-menu">
+            <DropdownMenu>
+                <DropdownItem value="open">
+                    <DropdownItemLabel>"Open"</DropdownItemLabel>
+                </DropdownItem>
+            </DropdownMenu>
+        </Dropdown>
+    };
+    assert_eq!(dropdown.render().as_inner(), &expected);
+
+    // The area names the dropdown by its id.
+    let area = rsx! {
+        <Button attrs=(attrs![CONTEXT_MENU_ATTR = &"file-menu"])>"A file"</Button>
+    };
+    assert!(area.render().as_inner().contains(r#" data-context-menu="file-menu""#));
 }

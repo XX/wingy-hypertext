@@ -8,7 +8,9 @@
 //!
 //! The anchor is either the element `data-anchor` points at or the child of the
 //! host that is not a part of the popup itself — `.popup-body` and
-//! `.popup-hover-bridge` are.
+//! `.popup-hover-bridge` are. A popup can also be anchored to a point instead
+//! ([`set_anchor_point`]), which is how a context menu opens where the pointer
+//! is.
 //!
 //! Like floating-ui, the `start`/`end` alignments, the skidding and the
 //! `start`/`end` arrow placements of the `top`/`bottom` placements follow the
@@ -27,6 +29,10 @@ use crate::util::direction::{is_rtl, observe_direction_changes};
 /// Marks a popup positioned in viewport coordinates, for browsers without
 /// popover support; the stylesheet makes it `position: fixed`.
 const FIXED_STRATEGY: &str = "fixed-strategy";
+
+/// The point a popup is anchored to instead of an element, as `x,y` in document
+/// coordinates.
+const ANCHOR_POINT: &str = "data-anchor-point";
 
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub enum Side {
@@ -91,6 +97,16 @@ impl Rect {
 
     fn bottom(&self) -> f64 {
         self.y + self.height
+    }
+
+    /// The empty rectangle at a point: the anchor of a popup opened at the pointer.
+    fn at_point((x, y): (f64, f64)) -> Self {
+        Self {
+            x,
+            y,
+            width: 0.0,
+            height: 0.0,
+        }
     }
 
     fn center_x(&self) -> f64 {
@@ -214,6 +230,34 @@ fn anchor_element(host: &Element) -> Option<Element> {
         .ok()?
 }
 
+/// Anchors the popup to a point of the viewport instead of its anchor element,
+/// or back to the element with `None`. The point is kept on the host in
+/// document coordinates (`data-anchor-point`), so the popup stays at the same
+/// place of the page while it scrolls, the way an element anchor does.
+///
+/// A point has no size, so the distance and the skidding of the popup don't
+/// apply to it: the popup starts exactly at the point.
+pub fn set_anchor_point(host: &Element, point: Option<(f64, f64)>) {
+    match point {
+        Some((x, y)) => {
+            let (scroll_x, scroll_y) = scroll_offsets();
+            host.set_attribute(ANCHOR_POINT, &format!("{},{}", x + scroll_x, y + scroll_y))
+                .ok();
+        },
+        None => {
+            host.remove_attribute(ANCHOR_POINT).ok();
+        },
+    }
+}
+
+/// The point the popup is anchored to, in viewport coordinates.
+fn anchor_point(host: &Element) -> Option<(f64, f64)> {
+    let point = host.get_attribute(ANCHOR_POINT)?;
+    let (x, y) = point.split_once(',')?;
+    let (scroll_x, scroll_y) = scroll_offsets();
+    Some((x.parse::<f64>().ok()? - scroll_x, y.parse::<f64>().ok()? - scroll_y))
+}
+
 /// Whether the browser supports the popover API. The popup bodies are manual
 /// popovers, and a shown popover is laid out against the initial containing
 /// block whatever its ancestors are, so it can be positioned in document
@@ -254,20 +298,27 @@ fn host_style(host: &Element) -> Option<web_sys::CssStyleDeclaration> {
 
 /// Forces the popup to recalculate and reposition itself.
 pub fn reposition(host: &Element) -> Option<()> {
-    let config = read_config(host);
-    let anchor = anchor_element(host)?;
+    let mut config = read_config(host);
     let popup = popup_body(host)?;
 
-    let (side, align) = place(&anchor, &popup, &config, host)?;
+    let anchor_rect = match anchor_point(host) {
+        Some(point) => {
+            config.distance = 0.0;
+            config.skidding = 0.0;
+            Rect::at_point(point)
+        },
+        None => Rect::from_element(&anchor_element(host)?),
+    };
+
+    let (side, align) = place_at(&anchor_rect, &popup, &config, host)?;
 
     host.set_attribute("data-current-placement", &placement_str(side, align))
         .ok();
 
     // The arrow is aligned against the popup's final position
-    let anchor_rect = Rect::from_element(&anchor);
     let popup_rect = Rect::from_element(&popup);
     position_arrow(&config, &popup, &anchor_rect, side, popup_rect.x, popup_rect.y);
-    update_hover_bridge(host, &anchor, &popup, side);
+    update_hover_bridge(host, &anchor_rect, &popup, side);
 
     Some(())
 }
@@ -283,7 +334,15 @@ pub fn place(
     config: &PopupConfig,
     size_host: &Element,
 ) -> Option<(Side, Align)> {
-    let anchor_rect = Rect::from_element(anchor);
+    place_at(&Rect::from_element(anchor), popup, config, size_host)
+}
+
+fn place_at(
+    anchor_rect: &Rect,
+    popup: &HtmlElement,
+    config: &PopupConfig,
+    size_host: &Element,
+) -> Option<(Side, Align)> {
     let viewport = viewport_size();
 
     // Sync the popup's dimensions to the anchor first, so all further
@@ -318,13 +377,12 @@ pub fn place(
             }
         };
         let fits = |side: Side| {
-            side_space(side, &anchor_rect, viewport) >= main_size(side) + config.distance + config.flip_padding
+            side_space(side, anchor_rect, viewport) >= main_size(side) + config.distance + config.flip_padding
         };
 
         if !fits(side) {
             let opposite = side.opposite();
-            if fits(opposite) || side_space(opposite, &anchor_rect, viewport) > side_space(side, &anchor_rect, viewport)
-            {
+            if fits(opposite) || side_space(opposite, anchor_rect, viewport) > side_space(side, anchor_rect, viewport) {
                 side = opposite;
             }
         }
@@ -341,7 +399,7 @@ pub fn place(
     let padding = config.auto_size_padding;
     if auto_size == "vertical" || auto_size == "both" {
         let available = match side {
-            Side::Top | Side::Bottom => side_space(side, &anchor_rect, viewport) - config.distance - padding,
+            Side::Top | Side::Bottom => side_space(side, anchor_rect, viewport) - config.distance - padding,
             _ => viewport.1 - 2.0 * padding,
         }
         .min(viewport.1 - 2.0 * padding);
@@ -353,7 +411,7 @@ pub fn place(
     }
     if auto_size == "horizontal" || auto_size == "both" {
         let available = match side {
-            Side::Left | Side::Right => side_space(side, &anchor_rect, viewport) - config.distance - padding,
+            Side::Left | Side::Right => side_space(side, anchor_rect, viewport) - config.distance - padding,
             _ => viewport.0 - 2.0 * padding,
         }
         .min(viewport.0 - 2.0 * padding);
@@ -527,7 +585,7 @@ fn position_arrow(config: &PopupConfig, popup: &HtmlElement, anchor_rect: &Rect,
 
 /// Fills the gap between the anchor and the popup with the hover bridge
 /// polygon so the pointer never technically leaves them.
-fn update_hover_bridge(host: &Element, anchor: &Element, popup: &HtmlElement, side: Side) {
+fn update_hover_bridge(host: &Element, anchor_rect: &Rect, popup: &HtmlElement, side: Side) {
     if host
         .query_selector(":scope > .popup-hover-bridge")
         .ok()
@@ -540,7 +598,6 @@ fn update_hover_bridge(host: &Element, anchor: &Element, popup: &HtmlElement, si
         return;
     };
 
-    let anchor_rect = Rect::from_element(anchor);
     let popup_rect = Rect::from_element(popup);
 
     let (corners, values): ([&str; 8], [f64; 8]) = if side.is_vertical() {

@@ -9,6 +9,7 @@ use wasm_dom::existing::access::CastToElement;
 use web_sys::{CustomEvent, Element, Event};
 use wingy_hypertext::appearance::Appearance::*;
 use wingy_hypertext::attributes::CommonAttributeSetters;
+use wingy_hypertext::attrs;
 use wingy_hypertext::class::{END, ICON, SIZE_SMALL};
 use wingy_hypertext::component::button::Button;
 use wingy_hypertext::component::dropdown::DropdownSize::*;
@@ -771,6 +772,126 @@ pub fn overview() -> impl Renderable {
 
                     // Report the selection
                     document.add_steady_event_listener("wg-select", |event| { ... });
+                "#</code>
+            </CodeExampleSource>
+            <CodeExampleButton color_scheme=true direction=true>"Code"</CodeExampleButton>
+        </CodeExample>
+
+        <Head level=H3 id="context-menu" anchor=true>
+            "Context Menu"
+        </Head>
+        <p>"A dropdown with an "<code>id</code>" is also a context menu. Any element carrying "
+            <code>"data-context-menu"</code>" (the "<code>CONTEXT_MENU_ATTR</code>" constant) with that id is an "
+            "area: the right mouse button, a long press or the menu key on it opens the dropdown where the pointer "
+            "is, instead of the menu of the browser. Such a dropdown needs no trigger."
+        </p>
+        <CodeExample>
+            <CodeExamplePreview resize=true>
+                <div class="dropdown-select-demo">
+                    <div class="context-menu-demo-area" tabindex="0" data-context-menu="context-menu-demo">
+                        "Right-click or long press here"
+                    </div>
+                    <Dropdown id="context-menu-demo">
+                        <DropdownMenu>
+                            <DropdownItem value="cut">
+                                <DropdownItemLabel>"Cut"</DropdownItemLabel>
+                            </DropdownItem>
+                            <DropdownItem value="copy">
+                                <DropdownItemLabel>"Copy"</DropdownItemLabel>
+                            </DropdownItem>
+                            <DropdownItem value="paste">
+                                <DropdownItemLabel>"Paste"</DropdownItemLabel>
+                            </DropdownItem>
+                            <Divider/>
+                            <DropdownItem submenu=true>
+                                <DropdownItemLabel>"Share"</DropdownItemLabel>
+                                <DropdownSubmenu>
+                                    <DropdownItem value="email">
+                                        <DropdownItemLabel>"Email"</DropdownItemLabel>
+                                    </DropdownItem>
+                                    <DropdownItem value="link">
+                                        <DropdownItemLabel>"Link"</DropdownItemLabel>
+                                    </DropdownItem>
+                                </DropdownSubmenu>
+                            </DropdownItem>
+                        </DropdownMenu>
+                    </Dropdown>
+                    <p class="dropdown-demo-output">"Nothing selected yet"</p>
+                </div>
+            </CodeExamplePreview>
+            <CodeExampleSource copy_button=true>
+                <code class="language-html">r#"
+                    <div tabindex="0" data-context-menu="context-menu-demo">
+                        "Right-click or long press here"
+                    </div>
+                    <Dropdown id="context-menu-demo">
+                        <DropdownMenu>
+                            <DropdownItem value="cut">
+                                <DropdownItemLabel>"Cut"</DropdownItemLabel>
+                            </DropdownItem>
+                            <DropdownItem value="copy">
+                                <DropdownItemLabel>"Copy"</DropdownItemLabel>
+                            </DropdownItem>
+                        </DropdownMenu>
+                    </Dropdown>
+                "#</code>
+            </CodeExampleSource>
+            <CodeExampleButton color_scheme=true direction=true>"Code"</CodeExampleButton>
+        </CodeExample>
+        <p>"The dropdown may keep its trigger: the same menu then opens next to the trigger on a click and at the "
+            "pointer on the area. It may be rendered inside of its area, like the button of a tile. While the menu "
+            "is open as a context menu, its area has the "<code>"context-menu-open"</code>" class, is reported as "
+            <code>"event.detail.area"</code>" of "<code>"wg-select"</code>" and takes the focus back when the "
+            "menu closes."
+        </p>
+        <CodeExample>
+            <CodeExamplePreview resize=true>
+                <div class="dropdown-select-demo">
+                    <div class="context-menu-demo-tiles">
+                        @for (id, name) in [("context-menu-tile-1", "Notes"), ("context-menu-tile-2", "Todo")] {
+                            <div class="context-menu-demo-tile" tabindex="0" data-context-menu=(id)>
+                                <span>(name)</span>
+                                <Dropdown id=(id)>
+                                    <Button appearance=Plain class=SIZE_SMALL attrs=(attrs!["aria-label" = &"Actions"])>
+                                        <span class=ICON>(fontawesome::solid::EllipsisVertical)</span>
+                                    </Button>
+                                    <DropdownMenu>
+                                        <DropdownItem value=(format!("open {name}"))>
+                                            <DropdownItemLabel>"Open"</DropdownItemLabel>
+                                        </DropdownItem>
+                                        <DropdownItem value=(format!("settings of {name}"))>
+                                            <DropdownItemLabel>"Settings"</DropdownItemLabel>
+                                        </DropdownItem>
+                                        <Divider/>
+                                        <DropdownItem variant=Danger value=(format!("delete {name}"))>
+                                            <DropdownItemLabel>"Delete"</DropdownItemLabel>
+                                        </DropdownItem>
+                                    </DropdownMenu>
+                                </Dropdown>
+                            </div>
+                        }
+                    </div>
+                    <p class="dropdown-demo-output">"Nothing selected yet"</p>
+                </div>
+            </CodeExamplePreview>
+            <CodeExampleSource copy_button=true>
+                <code class="language-html">r#"
+                    <div class="tile" tabindex="0" data-context-menu="tile-menu">
+                        <span>"Notes"</span>
+                        <Dropdown id="tile-menu">
+                            <Button appearance=Plain class=SIZE_SMALL attrs=(attrs!["aria-label" = &"Actions"])>
+                                <span class=ICON>(fontawesome::solid::EllipsisVertical)</span>
+                            </Button>
+                            <DropdownMenu>
+                                <DropdownItem value="open">
+                                    <DropdownItemLabel>"Open"</DropdownItemLabel>
+                                </DropdownItem>
+                                <DropdownItem value="settings">
+                                    <DropdownItemLabel>"Settings"</DropdownItemLabel>
+                                </DropdownItem>
+                            </DropdownMenu>
+                        </Dropdown>
+                    </div>
                 "#</code>
             </CodeExampleSource>
             <CodeExampleButton color_scheme=true direction=true>"Code"</CodeExampleButton>
