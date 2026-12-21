@@ -230,17 +230,40 @@ fn focus_target(dropdown: &Element) -> Option<HtmlElement> {
         .and_then(CastToHtmlElement::maybe_into_html)
 }
 
-/// The point a context menu asked for by `event` on `area` opens at: where the
-/// pointer is, or the start corner under the area when the event has no pointer
-/// in it — the menu key reports the focused element or nothing at all.
-fn context_point(event: &Event, area: &Element) -> (f64, f64) {
+/// The point a context menu asked for by `event` on `area` opens at, and whether
+/// it is where the pointer is; otherwise it is the start corner under the area:
+/// the event has no pointer in it — the menu key reports the focused element or
+/// nothing at all.
+fn context_point(event: &Event, area: &Element) -> ((f64, f64), bool) {
     let rect = area.get_bounding_client_rect();
     let pointer = event
         .dyn_ref::<MouseEvent>()
         .map(|mouse| (mouse.client_x(), mouse.client_y()))
         .filter(|(x, y)| (rect.left()..=rect.right()).contains(x) && (rect.top()..=rect.bottom()).contains(y));
 
-    pointer.unwrap_or_else(|| (if is_rtl(area) { rect.right() } else { rect.left() }, rect.bottom()))
+    match pointer {
+        Some(point) => (point, true),
+        None => (
+            (if is_rtl(area) { rect.right() } else { rect.left() }, rect.bottom()),
+            false,
+        ),
+    }
+}
+
+/// Gives the focus to the menu that has opened, as `wa-dropdown` looks. Opened
+/// from the keyboard or by the page, its first item is the active one. Opened
+/// by a pointer, it has no active item — the pointer marks the item it is over
+/// by itself — and holds the focus, so the keys work at once: the arrows start
+/// from its first or its last item.
+fn focus_opened(dropdown: &Element, menu: &Element, by_pointer: bool) {
+    if by_pointer {
+        set_active_item(dropdown, None);
+        if let Some(menu) = menu.maybe_as_html() {
+            focus_without_scroll(menu);
+        }
+    } else {
+        set_active_item(dropdown, enabled_items(menu).next().as_ref());
+    }
 }
 
 //
@@ -248,15 +271,16 @@ fn context_point(event: &Event, area: &Element) -> (f64, f64) {
 //
 
 /// Shows the menu, animating it in unless the `wg-show` event is canceled: at
-/// the trigger, or at the point of `context`.
-async fn show(dropdown: Element, context: Option<Context>) -> Option<()> {
+/// the trigger, or at the point of `context`. `by_pointer` tells that a pointer
+/// has asked for it, not the keyboard.
+async fn show(dropdown: Element, context: Option<Context>, by_pointer: bool) -> Option<()> {
     let menu = menu(&dropdown)?;
     if is_open(&dropdown) {
         // An open menu asked for at another point moves there.
         let context = context?;
         set_context(&dropdown, Some(&context));
         popup::reposition(&popup_host(&dropdown)?);
-        set_active_item(&dropdown, enabled_items(&menu).next().as_ref());
+        focus_opened(&dropdown, &menu, by_pointer);
         return Some(());
     }
 
@@ -283,7 +307,7 @@ async fn show(dropdown: Element, context: Option<Context>) -> Option<()> {
         popup::set_popup_active(&host, true);
     }
 
-    set_active_item(&dropdown, enabled_items(&menu).next().as_ref());
+    focus_opened(&dropdown, &menu, by_pointer);
 
     animate_with_class(&menu, "show").await.ok();
 
@@ -339,7 +363,7 @@ pub fn set_dropdown_open(dropdown: &Element, open: bool, source: &Element) {
     let source = source.clone();
     spawn_local(async move {
         if open {
-            show(dropdown, None).await;
+            show(dropdown, None, false).await;
         } else {
             hide(dropdown, source).await;
         }
@@ -349,15 +373,20 @@ pub fn set_dropdown_open(dropdown: &Element, open: bool, source: &Element) {
 /// Opens the dropdown as the context menu of `area` at `point` of the viewport;
 /// one that is open already moves there. The area gets the `context-menu-open`
 /// class while the menu is open, is reported as `detail.area` of `wg-select`,
-/// and takes the focus back when the menu closes.
+/// and takes the focus back when the menu closes. The point is one of a
+/// pointer: the menu takes the focus itself, and no item of it looks chosen.
 pub fn open_context_menu(dropdown: &Element, area: &Element, point: (f64, f64)) {
+    open_context(dropdown, area, point, true);
+}
+
+fn open_context(dropdown: &Element, area: &Element, point: (f64, f64), by_pointer: bool) {
     let dropdown = dropdown.clone();
     let context = Context {
         area: area.clone(),
         point,
     };
     spawn_local(async move {
-        show(dropdown, Some(context)).await;
+        show(dropdown, Some(context), by_pointer).await;
     });
 }
 
@@ -578,7 +607,15 @@ pub fn handle_click(event: &Event) -> Option<()> {
         return Some(());
     }
 
-    set_dropdown_open(&dropdown, !is_open(&dropdown), &target);
+    // A click of a pointer counts its presses; one made by a key has none.
+    let by_pointer = event.dyn_ref::<MouseEvent>().is_some_and(|mouse| mouse.detail() > 0);
+    if by_pointer && !is_open(&dropdown) {
+        spawn_local(async move {
+            show(dropdown, None, true).await;
+        });
+    } else {
+        set_dropdown_open(&dropdown, !is_open(&dropdown), &target);
+    }
     Some(())
 }
 
@@ -626,7 +663,8 @@ pub fn handle_contextmenu(event: &Event) -> Option<()> {
 
     event.prevent_default();
     RELEASE_GUARD.set(TOUCH_PRESS.get());
-    open_context_menu(&dropdown, &area, context_point(event, &area));
+    let (point, by_pointer) = context_point(event, &area);
+    open_context(&dropdown, &area, point, by_pointer);
 
     Some(())
 }
@@ -853,6 +891,10 @@ pub fn handle_keydown(event: &Event) -> Option<()> {
                 spawn_local(async move {
                     open_submenu(active, true).await;
                 });
+            } else if let Some(item) = active.maybe_as_html() {
+                // A click, as of a pointer: it selects the item (`handle_click`), and whatever
+                // else listens to clicks on the item — htmx, a link in it — hears of it too.
+                item.click();
             } else {
                 make_selection(&dropdown, &active);
             }
