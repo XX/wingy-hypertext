@@ -7,6 +7,7 @@ pub mod callout;
 pub mod card;
 pub mod checkbox;
 pub mod code_example;
+pub mod color_scheme_selector;
 pub mod details;
 pub mod dialog;
 pub mod divider;
