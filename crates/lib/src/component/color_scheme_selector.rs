@@ -241,12 +241,12 @@ impl<'a> Renderable for ColorSchemeRadioGroup<'a> {
 
         rsx! {
             <RadioGroup
+                attributes=(self.attributes.clone())
                 class=(Self::CLASS)
                 maybe_attr=(aria_label.clone())
                 orientation=(self.orientation)
                 self_label=(self.label.clone())
                 self_hint=(self.hint.clone())
-                attributes=(self.attributes.clone())
             >
                 @for (scheme, mybe_icon) in [
                     (ColorScheme::Light, self.use_icons.then_some(Icon::from(fontawesome_ext::regular::SunBright))),
@@ -255,13 +255,13 @@ impl<'a> Renderable for ColorSchemeRadioGroup<'a> {
                 ] {
                     <Radio appearance=(RadioAppearance::Button) self_name=(self.name.clone()) value=(scheme.as_ref())>
                         @if let Some(icon) = mybe_icon {
-                            <div class=(CLUSTER, " ", GAP_XS)>
+                            <span class=(CLUSTER, " ", GAP_XS)>
                                 <span class=ICON>(icon)</span>
                                 <span>(self.labels.of(scheme))</span>
-                            </div>
+                            </span>
                         }
                         @else {
-                            <span>(self.labels.of(scheme))</span>
+                            (self.labels.of(scheme))
                         }
                     </Radio>
                 }

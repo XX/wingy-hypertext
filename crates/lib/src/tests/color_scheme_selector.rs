@@ -34,6 +34,25 @@ fn radio_group_props() {
 }
 
 #[test]
+fn radio_group_icons() {
+    let group = ColorSchemeRadioGroup::builder().use_icons(true).render();
+    let html = group.as_inner();
+
+    for label in ["Light", "Dark"] {
+        assert!(
+            html.contains(&format!("</svg></span><span>{label}</span></span>")),
+            "{label}"
+        );
+    }
+    assert_eq!(
+        html.matches(r#"<span class="wa-cluster wa-gap-xs"><span class="icon"><svg"#)
+            .count(),
+        2
+    );
+    assert!(html.contains(r#"<span class="label">System</span>"#));
+}
+
+#[test]
 fn radio_group_title() {
     let group = ColorSchemeRadioGroup::builder().title("Тема").render();
     assert!(group.as_inner().contains(r#"aria-label="Тема""#));
