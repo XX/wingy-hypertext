@@ -177,12 +177,17 @@ fn active_item(dropdown: &Element) -> Option<Element> {
 }
 
 /// The menu level the keyboard currently operates on: the one holding the
-/// active item, or the top-level menu.
+/// active item, the one holding the focus itself, or the top-level menu.
 fn current_menu(dropdown: &Element) -> Option<Element> {
     active_item(dropdown)
         .and_then(|item| item.parent_element())
-        .filter(|parent| {
-            let classes = parent.class_list();
+        .or_else(|| {
+            dom::correct::document()
+                .active_element()
+                .filter(|focused| dropdown.contains(Some(focused)))
+        })
+        .filter(|level| {
+            let classes = level.class_list();
             classes.contains("dropdown-menu") || classes.contains("dropdown-submenu")
         })
         .or_else(|| menu(dropdown))
@@ -311,7 +316,10 @@ async fn show(dropdown: Element, context: Option<Context>, by_pointer: bool) -> 
 
     animate_with_class(&menu, "show").await.ok();
 
-    event::dispatch_custom(&dropdown, event::AFTER_SHOW, true, false, &JsValue::NULL).ok();
+    // Closed while it was fading in: it hasn't been shown.
+    if is_open(&dropdown) {
+        event::dispatch_custom(&dropdown, event::AFTER_SHOW, true, false, &JsValue::NULL).ok();
+    }
 
     Some(())
 }
@@ -342,7 +350,8 @@ async fn hide(dropdown: Element, source: Element) -> Option<()> {
 
     animate_with_class(&menu, "hide").await.ok();
 
-    // A quick re-open may have started while the hide animation was running.
+    // A quick re-open may have started while the hide animation was running:
+    // the menu hasn't been hidden then.
     if !is_open(&dropdown) {
         menu.set_attribute("hidden", "").ok();
         if let Some(host) = popup_host(&dropdown) {
@@ -350,9 +359,9 @@ async fn hide(dropdown: Element, source: Element) -> Option<()> {
             // The menu stays at its point while it fades out.
             popup::set_anchor_point(&host, None);
         }
-    }
 
-    event::dispatch_custom(&dropdown, event::AFTER_HIDE, true, false, &JsValue::NULL).ok();
+        event::dispatch_custom(&dropdown, event::AFTER_HIDE, true, false, &JsValue::NULL).ok();
+    }
 
     Some(())
 }
@@ -457,6 +466,9 @@ pub async fn open_submenu(item: Element, focus_first: bool) -> Option<()> {
     if !is_submenu_open(&item) {
         item.class_list().add_1("submenu-open").ok();
         item.set_attribute("aria-expanded", "true").ok();
+        // A submenu that is still fading out stops doing so: its hide
+        // animation would override the show one.
+        submenu.class_list().remove_1("hide").ok();
         submenu.remove_attribute("hidden").ok();
         set_submenu_popover_open(&submenu, true);
         position_submenu(&item, &submenu);
@@ -464,7 +476,11 @@ pub async fn open_submenu(item: Element, focus_first: bool) -> Option<()> {
         animate_with_class(&submenu, "show").await.ok();
     }
 
-    if focus_first && let Some(dropdown) = item.closest(".dropdown").ok().flatten() {
+    // Closed while it was fading in: there is nothing to focus in it.
+    if focus_first
+        && is_submenu_open(&item)
+        && let Some(dropdown) = item.closest(".dropdown").ok().flatten()
+    {
         set_active_item(&dropdown, enabled_items(&submenu).next().as_ref());
     }
 
@@ -484,6 +500,19 @@ pub async fn close_submenu(item: Element) -> Option<()> {
 
     item.class_list().remove_1("submenu-open").ok();
     item.set_attribute("aria-expanded", "false").ok();
+
+    // The keyboard was in the submenu and a pointer closes it: the active item
+    // is about to be hidden, and the keys would go on moving along the hidden
+    // level. The level of the item takes the focus over, as a menu opened by
+    // a pointer does.
+    if let Some(dropdown) = item.closest(".dropdown").ok().flatten()
+        && active_item(&dropdown).is_some_and(|active| submenu.contains(Some(&active)))
+    {
+        set_active_item(&dropdown, None);
+        if let Some(level) = item.parent_element().and_then(CastToHtmlElement::maybe_into_html) {
+            focus_without_scroll(&level);
+        }
+    }
 
     animate_with_class(&submenu, "hide").await.ok();
 
