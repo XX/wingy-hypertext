@@ -12,7 +12,7 @@ use crate::class::{
     DROPDOWN_ITEM_LABEL, DROPDOWN_MENU, DROPDOWN_SUBMENU, SIZE_EXTRA_LARGE, SIZE_EXTRA_SMALL, SIZE_LARGE, SIZE_MEDIUM,
     SIZE_SMALL, SUBMENU_ADJACENT, SUBMENU_ICON,
 };
-use crate::helper::popup::AutoSize::Vertical;
+use crate::helper::popup::AutoSize::Both;
 use crate::helper::popup::{Popup, PopupBody, PopupPlacement};
 use crate::variant::Variant;
 use crate::{convert, span_component};
@@ -150,7 +150,7 @@ impl<'a> Renderable for Dropdown<'a> {
                     flip=true
                     shift=true
                     shift_padding=10
-                    auto_size=Vertical
+                    auto_size=Both
                     auto_size_padding=10
                     self_distance=(self.distance)
                     self_skidding=(self.skidding)

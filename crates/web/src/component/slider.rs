@@ -77,19 +77,45 @@ fn format(value: f64) -> String {
     }
 }
 
-/// Clamps a value to the bounds and rounds it to the nearest step, keeping the
-/// precision of the step so that dragging a slider of 0.1 doesn't produce
-/// values like 0.30000000000000004.
-fn clamp_to_step(value: f64, config: &Config) -> f64 {
-    let stepped = (value / config.step).round() * config.step;
-    let clamped = stepped.clamp(config.min, config.max);
-
-    let precision = format!("{}", config.step)
+/// The number of decimals a value is written with, trailing zeros aside.
+fn decimals(value: f64) -> usize {
+    format!("{value}")
         .split_once('.')
         .map(|(_, fraction)| fraction.trim_end_matches('0').len())
-        .unwrap_or(0);
-    let factor = 10f64.powi(precision as i32);
-    (clamped * factor).round() / factor
+        .unwrap_or(0)
+}
+
+/// Trims the floating-point error to the decimals of the minimum and the step:
+/// values are `min + n * step`, so dragging a slider of 0.1 doesn't produce
+/// values like 0.30000000000000004.
+fn round_to_step_precision(value: f64, config: &Config) -> f64 {
+    let factor = 10f64.powi(decimals(config.step).max(decimals(config.min)) as i32);
+    (value * factor).round() / factor
+}
+
+/// The highest value on the step grid that doesn't exceed the maximum, like a
+/// native range input: a maximum off the grid can't be reached.
+fn max_on_step(config: &Config) -> f64 {
+    if config.max <= config.min {
+        return config.max;
+    }
+
+    // The tolerance keeps a maximum on the grid from losing its last step to
+    // the rounding error (0.3 / 0.1 is 2.9999999999999996)
+    let steps = ((config.max - config.min) / config.step + 1e-9).floor();
+    config
+        .max
+        .min(round_to_step_precision(steps.mul_add(config.step, config.min), config))
+}
+
+/// Clamps a value to the bounds and rounds it to the nearest step. Like in a
+/// native range input, the step grid is anchored at the minimum, not at zero.
+fn clamp_to_step(value: f64, config: &Config) -> f64 {
+    let stepped = ((value - config.min) / config.step)
+        .round()
+        .mul_add(config.step, config.min);
+    // Not `clamp`: it panics on bounds that are the wrong way round
+    round_to_step_precision(stepped.min(max_on_step(config)).max(config.min), config)
 }
 
 fn percentage(value: f64, config: &Config) -> f64 {
@@ -297,6 +323,13 @@ fn handle_pointer_down(event: &Event) -> Option<()> {
     // the control, and the programmatic focus that replaced it made the browser
     // treat a plain click as keyboard navigation and draw the focus ring.
     let value = value_from_pointer(&slider, pointer.client_x(), pointer.client_y(), &config)?;
+
+    // Without the capture, releasing the pointer elsewhere makes the browser
+    // click the closest element holding both the press and the release, such
+    // as a card around the slider. The pointer of a synthetic event isn't
+    // active and can't be captured; the drag works without it.
+    target.set_pointer_capture(pointer.pointer_id()).ok();
+
     let thumb = thumb_for(&slider, value, &config);
     let value_when_dragging_started = value_of(&slider, thumb);
     set_active_thumb(&slider, thumb);

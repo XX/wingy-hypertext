@@ -8,7 +8,7 @@ use crate::orientation::Orientation::*;
 
 #[test]
 fn default() {
-    let button_group_markup = r#"<div class="button-group" role="group" aria-orientation="horizontal"></div>"#;
+    let button_group_markup = r#"<div class="button-group" role="group"></div>"#;
 
     let button_group = ButtonGroup::builder();
     assert_eq!(button_group.render().as_inner(), button_group_markup);
@@ -22,8 +22,7 @@ fn default() {
 
 #[test]
 fn label_and_orientation() {
-    let button_group_markup =
-        r#"<div class="button-group vertical" role="group" aria-label="Options" aria-orientation="vertical"></div>"#;
+    let button_group_markup = r#"<div class="button-group vertical" role="group" aria-label="Options"></div>"#;
 
     let button_group = ButtonGroup::builder().label("Options").orientation(Vertical);
     assert_eq!(button_group.render().as_inner(), button_group_markup);
@@ -34,7 +33,7 @@ fn label_and_orientation() {
 
 #[test]
 fn attributes() {
-    let button_group_markup = r#"<div id="toolbar" class="button-group actions" style="gap: 0" role="group" aria-orientation="horizontal"></div>"#;
+    let button_group_markup = r#"<div id="toolbar" class="button-group actions" style="gap: 0" role="group"></div>"#;
 
     let button_group = ButtonGroup::builder().id("toolbar").class("actions").style("gap: 0");
     assert_eq!(button_group.render().as_inner(), button_group_markup);
@@ -45,7 +44,7 @@ fn attributes() {
 
 #[test]
 fn buttons() {
-    let button_group_markup = r#"<div class="button-group" role="group" aria-label="Alignment" aria-orientation="horizontal"><button class="button neutral filled">Left</button><button class="button neutral filled">Right</button></div>"#;
+    let button_group_markup = r#"<div class="button-group" role="group" aria-label="Alignment"><button class="button neutral filled">Left</button><button class="button neutral filled">Right</button></div>"#;
 
     let buttons = Lazy::dangerously_create(|buffer| {
         let left = rsx!("Left");

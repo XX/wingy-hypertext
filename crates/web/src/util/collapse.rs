@@ -4,7 +4,7 @@
 //! height stands in for it, and the body is left to its natural size after.
 //!
 //! Durations come from the `--show-duration`/`--hide-duration` custom
-//! properties and the timing function from `--easing` (linear when unset).
+//! properties and the timing function from `--easing` (`ease` when unset).
 //! A generation counter on the owner element tells a finished animation
 //! whether a newer expand/collapse has started in the meantime.
 
@@ -60,7 +60,7 @@ fn timing(body: &HtmlElement) -> Timing {
         .and_then(|style| style.get_property_value("--easing").ok())
         .map(|easing| easing.trim().to_string())
         .filter(|easing| !easing.is_empty())
-        .unwrap_or_else(|| "linear".to_string());
+        .unwrap_or_else(|| "ease".to_string());
 
     Timing {
         show_duration: duration("--show-duration"),

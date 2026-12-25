@@ -16,7 +16,7 @@ use crate::variant::Variant::Danger;
 // The positioning options every dropdown menu is rendered with, after the
 // placement and the optional distance and skidding.
 const POPUP_OPTIONS: &str =
-    r#"data-flip="" data-shift="" data-shift-padding="10" data-auto-size="vertical" data-auto-size-padding="10""#;
+    r#"data-flip="" data-shift="" data-shift-padding="10" data-auto-size="both" data-auto-size-padding="10""#;
 
 // The dropdown host (`host_attrs`) wrapping the popup that carries the trigger
 // and the menu, both of which are composed in as children.

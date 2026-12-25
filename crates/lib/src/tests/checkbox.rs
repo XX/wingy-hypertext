@@ -102,7 +102,8 @@ fn checkbox_hint() {
 
 #[test]
 fn default_group() {
-    let group_markup = r#"<fieldset class="checkbox-group vertical" role="group" aria-orientation="vertical"><div class="checkbox-group-items"></div></fieldset>"#;
+    let group_markup =
+        r#"<fieldset class="checkbox-group vertical" role="group"><div class="checkbox-group-items"></div></fieldset>"#;
 
     let group = CheckboxGroup::builder();
     assert_eq!(group.render().as_inner(), group_markup);
@@ -116,7 +117,7 @@ fn default_group() {
 
 #[test]
 fn group_label_hint_and_states() {
-    let group_markup = r#"<fieldset class="checkbox-group horizontal required size-small" role="group" aria-orientation="horizontal" disabled="true"><legend class="label">Notifications</legend><div class="checkbox-group-items"></div><small class="hint">Choose what you want to hear about</small></fieldset>"#;
+    let group_markup = r#"<fieldset class="checkbox-group horizontal required size-small" role="group" disabled="true"><legend class="label">Notifications</legend><div class="checkbox-group-items"></div><small class="hint">Choose what you want to hear about</small></fieldset>"#;
 
     let group = CheckboxGroup::builder()
         .orientation(Horizontal)
@@ -142,7 +143,8 @@ fn group_label_hint_and_states() {
 
 #[test]
 fn bare_group() {
-    let group_markup = r#"<fieldset class="checkbox-group vertical" role="group" aria-orientation="vertical"><div class="checkbox-group-items"></div></fieldset>"#;
+    let group_markup =
+        r#"<fieldset class="checkbox-group vertical" role="group"><div class="checkbox-group-items"></div></fieldset>"#;
 
     let items = rsx! { <div class="checkbox-group-items"></div> };
     let group = CheckboxGroup::builder().bare(true).children(&items);
@@ -155,7 +157,7 @@ fn bare_group() {
 #[test]
 fn group_checkboxes() {
     let group_markup = format!(
-        r#"<fieldset class="checkbox-group vertical" role="group" aria-orientation="vertical"><legend class="label">Notifications</legend><div class="checkbox-group-items"><div class="checkbox"><label class="checkbox-toggle"><input class="control" type="checkbox" name="news" value="weekly" checked="true">{indicator}<span class="label">Weekly digest</span></label></div><div class="checkbox"><label class="checkbox-toggle"><input class="control" type="checkbox" name="news" value="offers">{indicator}<span class="label">Offers</span></label></div></div></fieldset>"#,
+        r#"<fieldset class="checkbox-group vertical" role="group"><legend class="label">Notifications</legend><div class="checkbox-group-items"><div class="checkbox"><label class="checkbox-toggle"><input class="control" type="checkbox" name="news" value="weekly" checked="true">{indicator}<span class="label">Weekly digest</span></label></div><div class="checkbox"><label class="checkbox-toggle"><input class="control" type="checkbox" name="news" value="offers">{indicator}<span class="label">Offers</span></label></div></div></fieldset>"#,
         indicator = indicator_markup()
     );
 

@@ -20,7 +20,7 @@ enum Status {
 pub async fn handle_copy(event: &Event, from: Option<String>) -> Option<()> {
     let target = event.target()?.maybe_into_element()?.closest(".copy-button").ok()??;
 
-    let (value_to_copy, element): (String, Option<Element>) = match from.as_deref() {
+    let value_to_copy: String = match from.as_deref() {
         Some(from) => {
             let is_property = from.contains('.');
             let is_attribute = from.contains('[') && from.contains(']');
@@ -37,28 +37,19 @@ pub async fn handle_copy(event: &Event, from: Option<String>) -> Option<()> {
                 (trimmed_from, "")
             };
 
-            let element = dom::existing::document().get_element_by_id(id);
-            let value = if let Some(element) = &element {
-                read_value(element, is_property, is_attribute, field).unwrap_or_default()
-            } else {
-                // When no element is found, the value falls back to the raw `from`.
-                from.into()
+            // A missing source is an error: nothing is copied in its place.
+            let Some(element) = dom::existing::document().get_element_by_id(id) else {
+                show_status(&target, Status::Error).await;
+                return None;
             };
-            (value, element)
+            read_value(&element, is_property, is_attribute, field).unwrap_or_default()
         },
-        None => {
-            let element = target.parent_node().and_then(|node| node.maybe_into_element());
-            let value = element
-                .as_ref()
-                .and_then(|element| element.text_content())
-                .unwrap_or_default();
-            (value, element)
-        },
+        None => target
+            .parent_node()
+            .and_then(|node| node.maybe_into_element())
+            .and_then(|element| element.text_content())
+            .unwrap_or_default(),
     };
-
-    if element.is_none() {
-        show_status(&target, Status::Error).await;
-    }
 
     if value_to_copy.is_empty() {
         show_status(&target, Status::Error).await;

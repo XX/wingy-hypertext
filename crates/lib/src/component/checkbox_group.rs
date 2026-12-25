@@ -89,7 +89,6 @@ impl<'a> Renderable for CheckboxGroup<'a> {
                 class=[&class_line]
                 style=[&style_line]
                 role="group"
-                aria-orientation=(self.orientation.into_str())
                 disabled=[disabled]
                 (self.get_attrs())
             >

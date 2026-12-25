@@ -60,7 +60,6 @@ impl<'a> Renderable for ButtonGroup<'a> {
                 style=[&style_line]
                 role="group"
                 aria-label=[&self.label]
-                aria-orientation=(self.orientation.into_str())
                 (self.get_attrs())
             >
                 (self.children)

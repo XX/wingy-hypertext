@@ -46,7 +46,6 @@
   vertical-align: middle;
   width: 100%;
   background-color: var(--wa-form-control-background-color);
-  padding: 0 var(--wa-form-control-padding-inline);
   /* The base outline must stay transparent (not absent): the focus ring color
    * is transitioned, and with no base outline it would animate from
    * currentColor, flashing a dark ring at the focus moment. */
@@ -95,7 +94,8 @@
   flex: 1 1 auto;
   min-width: 0;
   height: 100%;
-  padding: 0;
+  /* Pad the control, not the field, so clicks in the padding reach the control and place the caret natively */
+  padding: 0 var(--wa-form-control-padding-inline);
   border: none;
   outline: none;
   box-shadow: none;
