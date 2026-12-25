@@ -22,8 +22,10 @@ use wasm_dom as dom;
 use wasm_dom::correct::JsObjectAccess;
 use wasm_dom::correct::access::{CastToElement, CastToHtmlElement};
 use wasm_dom::event::EventListener;
-use web_sys::{AddEventListenerOptions, Element, Event, HtmlElement, KeyboardEvent, MouseEvent, PointerEvent};
-use wingy_hypertext::class::CONTEXT_MENU_OPEN;
+use web_sys::{
+    AddEventListenerOptions, Element, Event, HtmlElement, KeyboardEvent, MouseEvent, MouseEventInit, PointerEvent,
+};
+use wingy_hypertext::class::{CONTEXT_MENU_OPEN, DROPDOWN_ITEM_LINK};
 use wingy_hypertext::component::dropdown::CONTEXT_MENU_ATTR;
 
 use crate::helper::popup;
@@ -622,9 +624,73 @@ pub fn deepest_open_submenu(dropdown: &Element) -> Option<Element> {
 // Selection
 //
 
-/// Toggles a checkable item, emits `wg-select`, and closes the dropdown unless
-/// the event was canceled.
-pub fn make_selection(dropdown: &Element, item: &Element) -> Option<()> {
+/// A click with the modifier keys of `source`: the keys held while an item was
+/// selected go on to what the selection does.
+fn click_as(source: Option<&Event>, bubbles: bool) -> Option<MouseEvent> {
+    let init = MouseEventInit::new();
+    init.set_bubbles(bubbles);
+    init.set_cancelable(true);
+    init.set_composed(bubbles);
+
+    let modifiers = match source {
+        Some(source) => source
+            .dyn_ref::<MouseEvent>()
+            .map(|mouse| (mouse.alt_key(), mouse.ctrl_key(), mouse.meta_key(), mouse.shift_key()))
+            .or_else(|| {
+                source
+                    .dyn_ref::<KeyboardEvent>()
+                    .map(|key| (key.alt_key(), key.ctrl_key(), key.meta_key(), key.shift_key()))
+            }),
+        None => None,
+    };
+    if let Some((alt, ctrl, meta, shift)) = modifiers {
+        init.set_alt_key(alt);
+        init.set_ctrl_key(ctrl);
+        init.set_meta_key(meta);
+        init.set_shift_key(shift);
+    }
+
+    MouseEvent::new_with_mouse_event_init_dict("click", &init).ok()
+}
+
+/// Follows the link of a selected item by clicking the hidden `<a>` in it, as
+/// `wa-dropdown-item` does: with the modifier keys of the click that selected
+/// the item, so [Ctrl] or [Meta] opens a new tab (a browser may ignore the
+/// modifiers of a click made by a script). An item with a submenu never
+/// navigates.
+///
+/// The link is clicked once the click that selected the item has been heard by
+/// everyone, so that any of its listeners can cancel the navigation with
+/// `preventDefault()`, as it would cancel one of a real link. Only a click
+/// tells that: the default of a key press is prevented by the menu itself.
+fn navigate(item: &Element, source: Option<&Event>) -> Option<()> {
+    if is_disabled(item) || submenu_of(item).is_some() {
+        return None;
+    }
+    let link = item
+        .query_selector(concatcp!(":scope > .", DROPDOWN_ITEM_LINK))
+        .ok()??;
+    // It doesn't bubble: the click would otherwise select the item once more.
+    let click = click_as(source, false)?;
+    let source = source.filter(|source| source.is_instance_of::<MouseEvent>()).cloned();
+
+    dom::set_timeout(
+        move || {
+            if !source.is_some_and(|source| source.default_prevented()) {
+                link.dispatch_event(&click).ok();
+            }
+        },
+        0,
+    )
+    .ok()?;
+
+    Some(())
+}
+
+/// Toggles a checkable item, emits `wg-select`, and unless the event was
+/// canceled follows the link of the item and closes the dropdown. `source` is
+/// the click that selects the item.
+pub fn make_selection(dropdown: &Element, item: &Element, source: Option<&Event>) -> Option<()> {
     if is_disabled(item) {
         return None;
     }
@@ -646,6 +712,8 @@ pub fn make_selection(dropdown: &Element, item: &Element) -> Option<()> {
 
     let selected = event::dispatch_custom(dropdown, event::SELECT, true, true, detail.as_ref()).unwrap_or(true);
     if selected {
+        navigate(item, source);
+
         let focus_target = focus_target(dropdown);
         set_dropdown_open(dropdown, false, item);
         if let Some(focus_target) = focus_target {
@@ -675,7 +743,7 @@ pub fn handle_click(event: &Event) -> Option<()> {
                 open_submenu(item, false).await;
             });
         } else {
-            make_selection(&dropdown, &item);
+            make_selection(&dropdown, &item, Some(event));
         }
         return Some(());
     }
@@ -969,12 +1037,13 @@ pub fn handle_keydown(event: &Event) -> Option<()> {
                 spawn_local(async move {
                     open_submenu(active, true).await;
                 });
-            } else if let Some(item) = active.maybe_as_html() {
+            } else if let Some(click) = click_as(Some(event), true) {
                 // A click, as of a pointer: it selects the item (`handle_click`), and whatever
                 // else listens to clicks on the item — htmx, a link in it — hears of it too.
-                item.click();
+                // It carries the modifier keys of the key press, for the link of the item.
+                active.dispatch_event(&click).ok();
             } else {
-                make_selection(&dropdown, &active);
+                make_selection(&dropdown, &active, Some(event));
             }
         }
         return Some(());

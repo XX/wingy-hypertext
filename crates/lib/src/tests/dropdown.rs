@@ -11,6 +11,8 @@ use crate::component::dropdown::{
     DropdownSubmenu,
 };
 use crate::helper::popup::PopupPlacement::TopEnd;
+use crate::link::LinkSetters;
+use crate::link::Target::Blank;
 use crate::variant::Variant::Danger;
 
 // The positioning options every dropdown menu is rendered with, after the
@@ -268,4 +270,46 @@ fn context_menu() {
         <Button attrs=(attrs![CONTEXT_MENU_ATTR = &"file-menu"])>"A file"</Button>
     };
     assert!(area.render().as_inner().contains(r#" data-context-menu="file-menu""#));
+}
+
+#[test]
+fn item_link() {
+    let expected = concat!(
+        r#"<div class="dropdown-item neutral" role="menuitem" tabindex="-1" data-value="docs">"#,
+        r#"<a class="dropdown-item-link" href="/docs" tabindex="-1" aria-hidden="true"></a>"#,
+        r#"<span class="dropdown-item-label">Docs</span></div>"#,
+    );
+
+    let label = rsx! { <DropdownItemLabel>"Docs"</DropdownItemLabel> };
+    let item = DropdownItem::builder().value("docs").href("/docs").children(&label);
+    assert_eq!(item.render().as_inner(), &expected);
+
+    let item = rsx! {
+        <DropdownItem value="docs" href="/docs">
+            <DropdownItemLabel>"Docs"</DropdownItemLabel>
+        </DropdownItem>
+    };
+    assert_eq!(item.render().as_inner(), &expected);
+
+    let expected = concat!(
+        r#"<div class="dropdown-item neutral" role="menuitem" tabindex="-1">"#,
+        r#"<a class="dropdown-item-link" href="https://example.com/report.pdf" target="_blank""#,
+        r#" download="report.pdf" rel="noopener" tabindex="-1" aria-hidden="true"></a>"#,
+        r#"<span class="dropdown-item-label">Report</span></div>"#,
+    );
+
+    let item = rsx! {
+        <DropdownItem href="https://example.com/report.pdf" target=Blank rel="noopener" download="report.pdf">
+            <DropdownItemLabel>"Report"</DropdownItemLabel>
+        </DropdownItem>
+    };
+    assert_eq!(item.render().as_inner(), &expected);
+}
+
+#[test]
+fn item_link_with_submenu() {
+    // An item with a submenu never navigates, so it renders no link
+    let item = rsx! { <DropdownItem submenu=true href="/docs"/> }.render().into_inner();
+    assert!(!item.contains("dropdown-item-link"), "{item}");
+    assert!(!item.contains("href"), "{item}");
 }

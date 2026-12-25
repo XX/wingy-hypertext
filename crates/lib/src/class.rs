@@ -98,6 +98,7 @@ pub const DROPDOWN_ITEM: &str = "dropdown-item";
 pub const DROPDOWN_ITEM_DETAILS: &str = "dropdown-item-details";
 pub const DROPDOWN_ITEM_ICON: &str = "dropdown-item-icon";
 pub const DROPDOWN_ITEM_LABEL: &str = "dropdown-item-label";
+pub const DROPDOWN_ITEM_LINK: &str = "dropdown-item-link";
 pub const DROPDOWN_MENU: &str = "dropdown-menu";
 pub const DROPDOWN_SUBMENU: &str = "dropdown-submenu";
 pub const END: &str = "end";

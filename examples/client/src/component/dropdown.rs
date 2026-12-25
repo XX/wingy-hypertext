@@ -21,6 +21,8 @@ use wingy_hypertext::component::head::HeadLevel::*;
 use wingy_hypertext::helper::popup::PopupPlacement::RightStart;
 use wingy_hypertext::layout::code_example::{CodeExample, CodeExampleButton, CodeExamplePreview, CodeExampleSource};
 use wingy_hypertext::layout::divider::Divider;
+use wingy_hypertext::link::LinkSetters;
+use wingy_hypertext::link::Target::Blank;
 use wingy_hypertext::variant::Variant::*;
 use wingy_hypertext_web::util::event;
 
@@ -519,6 +521,60 @@ pub fn overview() -> impl Renderable {
                             </DropdownItem>
                             <DropdownItem value="check" disabled=true>
                                 <DropdownItemLabel>"Personal check"</DropdownItemLabel>
+                            </DropdownItem>
+                        </DropdownMenu>
+                    </Dropdown>
+                "#</code>
+            </CodeExampleSource>
+            <CodeExampleButton color_scheme=true direction=true>"Code"</CodeExampleButton>
+        </CodeExample>
+
+        <Head level=H3 id="links" anchor=true>
+            "Links"
+        </Head>
+        <p>"Give an item an "<code>"href"</code>" to make it a link: selecting the item navigates there. The "
+            <code>"target"</code>", "<code>"rel"</code>" and "<code>"download"</code>" attributes work as they do on a "
+            "link, and so do the modifier keys: hold "<kbd>"Ctrl"</kbd>" or "<kbd>"⌘"</kbd>" to open the link in a new "
+            "tab. The item stays a menu item for assistive devices. Canceling "<code>"wg-select"</code>", or the default "
+            "of the click on the item, cancels the navigation; an item with a submenu never navigates."
+        </p>
+        <CodeExample>
+            <CodeExamplePreview resize=true>
+                <Dropdown>
+                    <TriggerButton label="Resources"/>
+                    <DropdownMenu>
+                        <DropdownItem href="https://webawesome.com/docs/components/dropdown" target=Blank rel="noopener">
+                            <DropdownItemLabel>"Web Awesome dropdown"</DropdownItemLabel>
+                        </DropdownItem>
+                        <DropdownItem href="https://github.com/vidhanio/hypertext" target=Blank rel="noopener">
+                            <DropdownItemLabel>"hypertext on GitHub"</DropdownItemLabel>
+                        </DropdownItem>
+                        <Divider/>
+                        <DropdownItem href="https://htmx.org/docs/">
+                            <DropdownItemLabel>"htmx documentation (in this tab)"</DropdownItemLabel>
+                        </DropdownItem>
+                    </DropdownMenu>
+                </Dropdown>
+            </CodeExamplePreview>
+            <CodeExampleSource copy_button=true>
+                <code class="language-html">r#"
+                    <Dropdown>
+                        <Button appearance=Filled>
+                            "Resources"
+                            <span class=(END, " ", ICON)>
+                                (fontawesome_ext::regular::ChevronDown)
+                            </span>
+                        </Button>
+                        <DropdownMenu>
+                            <DropdownItem href="https://webawesome.com/docs/components/dropdown" target=Blank rel="noopener">
+                                <DropdownItemLabel>"Web Awesome dropdown"</DropdownItemLabel>
+                            </DropdownItem>
+                            <DropdownItem href="https://github.com/vidhanio/hypertext" target=Blank rel="noopener">
+                                <DropdownItemLabel>"hypertext on GitHub"</DropdownItemLabel>
+                            </DropdownItem>
+                            <Divider/>
+                            <DropdownItem href="https://htmx.org/docs/">
+                                <DropdownItemLabel>"htmx documentation (in this tab)"</DropdownItemLabel>
                             </DropdownItem>
                         </DropdownMenu>
                     </Dropdown>

@@ -54,6 +54,7 @@ web-sys = { workspace = true, features = [
     "Location",
     "MediaQueryList",
     "MouseEvent",
+    "MouseEventInit",
     "MutationObserver",
     "MutationObserverInit",
     "Navigator",

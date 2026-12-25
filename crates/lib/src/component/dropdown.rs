@@ -9,11 +9,12 @@ use wingy_hypertext_macros::{Props, const_str};
 use crate::attributes::{CommonAttributeGetters, CommonAttrs};
 use crate::class::{
     CHECK, CHECKBOX_ADJACENT, CHECKED, DISABLED, DROPDOWN, DROPDOWN_ITEM, DROPDOWN_ITEM_DETAILS, DROPDOWN_ITEM_ICON,
-    DROPDOWN_ITEM_LABEL, DROPDOWN_MENU, DROPDOWN_SUBMENU, SIZE_EXTRA_LARGE, SIZE_EXTRA_SMALL, SIZE_LARGE, SIZE_MEDIUM,
-    SIZE_SMALL, SUBMENU_ADJACENT, SUBMENU_ICON,
+    DROPDOWN_ITEM_LABEL, DROPDOWN_ITEM_LINK, DROPDOWN_MENU, DROPDOWN_SUBMENU, SIZE_EXTRA_LARGE, SIZE_EXTRA_SMALL,
+    SIZE_LARGE, SIZE_MEDIUM, SIZE_SMALL, SUBMENU_ADJACENT, SUBMENU_ICON,
 };
 use crate::helper::popup::AutoSize::Both;
 use crate::helper::popup::{Popup, PopupBody, PopupPlacement};
+use crate::link::Link;
 use crate::variant::Variant;
 use crate::{convert, span_component};
 
@@ -257,6 +258,18 @@ pub struct DropdownItem<'a> {
     #[prop(into)]
     pub label: Option<Cow<'a, str>>,
 
+    /// Makes the item a link: selecting it navigates to `href`, honoring
+    /// `target`, `rel` and `download` (the setters of
+    /// [`LinkSetters`](crate::link::LinkSetters)). The item stays a `menuitem`:
+    /// the link is a hidden `<a>` in it, which the client clicks when the item
+    /// is selected — with the modifier keys of the selection, so [Ctrl] or
+    /// [Meta] opens a new tab. Canceling `wg-select`, or the default of the
+    /// click on the item, cancels the navigation. An item with a `submenu`
+    /// never navigates.
+    #[as_ref]
+    #[as_mut]
+    pub link: Link<'a>,
+
     #[as_ref]
     #[as_mut]
     pub attributes: CommonAttrs<'a>,
@@ -276,6 +289,7 @@ impl<'a> Default for DropdownItem<'a> {
             submenu_adjacent: false,
             value: None,
             label: None,
+            link: Link::default(),
             attributes: CommonAttrs::default(),
             children: None,
         }
@@ -299,6 +313,7 @@ impl<'a> Renderable for DropdownItem<'a> {
         let checked = self.checkbox.then(|| convert::bool_to_str(self.checked));
         let has_popup = self.submenu.then_some("menu");
         let expanded = self.submenu.then_some("false");
+        let href = self.link.href.as_ref().filter(|_| !self.submenu);
 
         rsx! {
             <div
@@ -315,6 +330,18 @@ impl<'a> Renderable for DropdownItem<'a> {
                 data-label=[&self.label]
                 (self.get_attrs())
             >
+                @if let Some(href) = href {
+                    // The link only exists to be clicked by the client
+                    <a
+                        class=DROPDOWN_ITEM_LINK
+                        href=(href)
+                        target=[&self.link.target]
+                        download=[&self.link.download]
+                        rel=[&self.link.rel]
+                        tabindex="-1"
+                        aria-hidden="true"
+                    ></a>
+                }
                 @if self.checkbox {
                     <span class=CHECK aria-hidden="true">
                         (fontawesome::solid::Check)

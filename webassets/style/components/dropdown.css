@@ -264,6 +264,11 @@
   visibility: visible;
 }
 
+/* The link only exists to be clicked by the client */
+.dropdown-item > .dropdown-item-link {
+  display: none;
+}
+
 /* Icon, label and details */
 .dropdown-item > .dropdown-item-icon:not(:empty) {
   display: flex;
