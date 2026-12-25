@@ -167,3 +167,51 @@ fn additional_attributes() {
     let dialog = rsx! { <Dialog><DialogTitle id="the-title" class="test">"Dialog"</DialogTitle></Dialog> };
     assert_eq!(dialog.render().as_inner(), &expected);
 }
+
+#[test]
+fn named_by_title() {
+    let expected = format!(
+        concat!(
+            r#"<dialog id="settings" class="dialog" aria-labelledby="settings-title">"#,
+            r#"<div class="dialog-header"><h2 id="settings-title" class="dialog-title">Settings</h2>{}</div></dialog>"#,
+        ),
+        header_actions(""),
+    );
+
+    let dialog_header = DialogHeader::builder().title_id("settings-title").children(&"Settings");
+    let dialog = Dialog::builder()
+        .id("settings")
+        .aria_labelledby("settings-title")
+        .children(&dialog_header);
+    assert_eq!(dialog.render().as_inner(), &expected);
+
+    let dialog = rsx! {
+        <Dialog id="settings" aria_labelledby="settings-title">
+            <DialogHeader title_id="settings-title">"Settings"</DialogHeader>
+        </Dialog>
+    };
+    assert_eq!(dialog.render().as_inner(), &expected);
+
+    // A bare header renders no title of its own: the id goes to the title itself
+    let dialog = rsx! {
+        <Dialog id="settings" aria_labelledby="settings-title">
+            <DialogHeader bare=true title_id="ignored">
+                <DialogTitle id="settings-title">"Settings"</DialogTitle>
+                <DialogHeaderActions/>
+            </DialogHeader>
+        </Dialog>
+    };
+    assert_eq!(dialog.render().as_inner(), &expected);
+}
+
+#[test]
+fn named_without_header() {
+    let expected = r#"<dialog class="dialog" aria-label="Settings"><div class="dialog-body">Body</div></dialog>"#;
+
+    let dialog_body = DialogBody::builder().children(&"Body");
+    let dialog = Dialog::builder().aria_label("Settings").children(&dialog_body);
+    assert_eq!(dialog.render().as_inner(), &expected);
+
+    let dialog = rsx! { <Dialog aria_label="Settings"><DialogBody>"Body"</DialogBody></Dialog> };
+    assert_eq!(dialog.render().as_inner(), &expected);
+}

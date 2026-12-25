@@ -54,8 +54,8 @@ pub fn overview() -> impl Renderable {
         </p>
         <CodeExample>
             <CodeExamplePreview resize=true>
-                <Drawer id="drawer-overview">
-                    <DrawerHeader>"Drawer"</DrawerHeader>
+                <Drawer id="drawer-overview" aria_labelledby="drawer-overview-title">
+                    <DrawerHeader title_id="drawer-overview-title">"Drawer"</DrawerHeader>
                     <DrawerBody>
                         "Drawers are great for showing additional content without leaving the current page."
                     </DrawerBody>
@@ -67,8 +67,8 @@ pub fn overview() -> impl Renderable {
             </CodeExamplePreview>
             <CodeExampleSource copy_button=true>
                 <code class="language-html">r#"
-                    <Drawer id="drawer-overview">
-                        <DrawerHeader>"Drawer"</DrawerHeader>
+                    <Drawer id="drawer-overview" aria_labelledby="drawer-overview-title">
+                        <DrawerHeader title_id="drawer-overview-title">"Drawer"</DrawerHeader>
                         <DrawerBody>
                             "Drawers are great for showing additional content without leaving the current page."
                         </DrawerBody>
@@ -86,6 +86,11 @@ pub fn overview() -> impl Renderable {
             <CodeExampleButton color_scheme=true direction=true>"Code"</CodeExampleButton>
         </CodeExample>
 
+        <p>"The drawer is named by its title: give the title an id with "<code>"title_id"</code>" and refer to it "
+            "with "<code>"aria_labelledby"</code>", so the drawer is named in the markup itself. A drawer that names "
+            "nothing is tied to its title by "<code>"init_drawers"</code>" on the client."
+        </p>
+
         <Head level=H2 id="examples" anchor=true>
             "Examples"
         </Head>
@@ -93,10 +98,12 @@ pub fn overview() -> impl Renderable {
         <Head level=H3 id="without-a-header" anchor=true>
             "Without a Header"
         </Head>
-        <p>"To render a drawer without a header, leave out "<code>"DrawerHeader"</code>"."</p>
+        <p>"To render a drawer without a header, leave out "<code>"DrawerHeader"</code>". Without a visible "
+            "title, name the drawer with "<code>"aria_label"</code>"."
+        </p>
         <CodeExample>
             <CodeExamplePreview resize=true>
-                <Drawer id="drawer-without-header">
+                <Drawer id="drawer-without-header" aria_label="Drawer">
                     <DrawerBody>
                         "Look ma, no header!"
                     </DrawerBody>
@@ -108,7 +115,7 @@ pub fn overview() -> impl Renderable {
             </CodeExamplePreview>
             <CodeExampleSource copy_button=true>
                 <code class="language-html">r#"
-                    <Drawer id="drawer-without-header">
+                    <Drawer id="drawer-without-header" aria_label="Drawer">
                         <DrawerBody>
                             "Look ma, no header!"
                         </DrawerBody>
@@ -342,9 +349,13 @@ pub fn overview() -> impl Renderable {
         </p>
         <CodeExample>
             <CodeExamplePreview resize=true>
-                <Drawer id="drawer-header-actions" class="drawer-header-actions-demo">
+                <Drawer
+                    id="drawer-header-actions"
+                    class="drawer-header-actions-demo"
+                    aria_labelledby="drawer-header-actions-title"
+                >
                     <DrawerHeader bare=true>
-                        <DrawerTitle>"Drawer"</DrawerTitle>
+                        <DrawerTitle id="drawer-header-actions-title">"Drawer"</DrawerTitle>
                         <DrawerHeaderActions>
                             <Button class="new-window" appearance=Plain attrs=(attrs!["aria-label" = &"Open in new window"])>
                                 <span class=ICON>
@@ -364,9 +375,13 @@ pub fn overview() -> impl Renderable {
             </CodeExamplePreview>
             <CodeExampleSource copy_button=true>
                 <code class="language-html">r#"
-                    <Drawer id="drawer-header-actions" class="drawer-header-actions-demo">
+                    <Drawer
+                        id="drawer-header-actions"
+                        class="drawer-header-actions-demo"
+                        aria_labelledby="drawer-header-actions-title"
+                    >
                         <DrawerHeader bare=true>
-                            <DrawerTitle>"Drawer"</DrawerTitle>
+                            <DrawerTitle id="drawer-header-actions-title">"Drawer"</DrawerTitle>
                             <DrawerHeaderActions>
                                 <Button class="new-window" appearance=Plain attrs=(attrs!["aria-label" = &"Open in new window"])>
                                     <span class=ICON>

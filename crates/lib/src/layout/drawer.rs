@@ -1,5 +1,7 @@
+use std::borrow::Cow;
+
 use derive_more::{AsMut, AsRef};
-use hypertext::prelude::{GlobalAttributes, hypertext_elements};
+use hypertext::prelude::{AriaAttributes, GlobalAttributes, hypertext_elements};
 use hypertext::{Buffer, Renderable, rsx};
 use iconic::fontawesome;
 use strum::{AsRefStr, IntoStaticStr};
@@ -35,6 +37,22 @@ pub enum DrawerPlacement {
 /// Any element with `data-drawer="open <id>"` opens the drawer with that id on
 /// click, and elements with `data-drawer="close"` inside a drawer close it —
 /// the header close button uses exactly this mechanism.
+///
+/// The drawer is named by its title. The title is rendered by another
+/// component, so the two are tied by an id, given to both:
+///
+/// ```ignore
+/// rsx! {
+///     <Drawer id="settings" aria_labelledby="settings-title">
+///         <DrawerHeader title_id="settings-title">"Settings"</DrawerHeader>
+///         <DrawerBody>"…"</DrawerBody>
+///     </Drawer>
+/// }
+/// ```
+///
+/// A drawer without a title is named with `aria_label`. A drawer that names
+/// neither is named on the client: `init_drawers` ties it to its title, giving
+/// the title an id — which leaves the drawer unnamed until the client runs.
 #[derive(Default, AsRef, AsMut, Props)]
 #[const_str(CLASS = DRAWER)]
 #[props(builder)]
@@ -47,6 +65,15 @@ pub struct Drawer<'a> {
 
     /// When enabled, the drawer will be closed when the user clicks outside of it.
     pub light_dismiss: bool,
+
+    /// The id of the element naming the drawer: its title, the `title_id` of
+    /// [`DrawerHeader`] or the `id` of [`DrawerTitle`].
+    #[prop(into)]
+    pub aria_labelledby: Option<Cow<'a, str>>,
+
+    /// The name of a drawer that shows no title. It is not displayed.
+    #[prop(into)]
+    pub aria_label: Option<Cow<'a, str>>,
 
     #[as_ref]
     #[as_mut]
@@ -71,6 +98,8 @@ impl<'a> Renderable for Drawer<'a> {
                 style=[&style_line]
                 data-open=[open]
                 data-light-dismiss=[light_dismiss]
+                aria-labelledby=[&self.aria_labelledby]
+                aria-label=[&self.aria_label]
                 (self.get_attrs())
             >
                 (self.children)
@@ -88,6 +117,10 @@ impl<'a> Renderable for Drawer<'a> {
 /// [`DrawerTitle`] and [`DrawerHeaderActions`] to add actions next to the
 /// close button.
 ///
+/// `title_id` is the id of the title the header renders, for the
+/// `aria_labelledby` of the drawer to refer to; in a `bare` header the id goes
+/// to the [`DrawerTitle`] itself.
+///
 /// Rendered as a `<div>`, not a `<header>`: `<dialog>` doesn't scope the banner
 /// landmark away, so a `<header>` here would expose a second `banner` next to
 /// the page's own.
@@ -101,6 +134,10 @@ pub struct DrawerHeader<'a> {
 
     pub bare: bool,
 
+    /// The id of the title rendered by the header. Has no effect with `bare`.
+    #[prop(into)]
+    pub title_id: Cow<'a, str>,
+
     pub children: Option<&'a dyn Renderable>,
 }
 
@@ -110,15 +147,17 @@ impl<'a> Renderable for DrawerHeader<'a> {
         let class_line = self.class_line_with(&[Self::CLASS]);
         let style_line = self.style_line_with(&[]);
 
+        let title_id: &str = &self.title_id;
+
         rsx! {
             <div id=[id] class=[&class_line] style=[&style_line] (self.get_attrs())>
                 @if self.bare {
                     (self.children)
                 } @else {
                     @if let Some(title) = &self.children {
-                        <DrawerTitle>(title)</DrawerTitle>
+                        <DrawerTitle id=(title_id)>(title)</DrawerTitle>
                     } @else {
-                        <DrawerTitle/>
+                        <DrawerTitle id=(title_id)/>
                     }
                     <DrawerHeaderActions/>
                 }

@@ -1,5 +1,7 @@
+use std::borrow::Cow;
+
 use derive_more::{AsMut, AsRef};
-use hypertext::prelude::{GlobalAttributes, hypertext_elements};
+use hypertext::prelude::{AriaAttributes, GlobalAttributes, hypertext_elements};
 use hypertext::{Buffer, Renderable, rsx};
 use iconic::fontawesome;
 use wingy_hypertext_macros::{Props, const_str};
@@ -25,6 +27,22 @@ use crate::{attrs, div_component};
 /// Any element with `data-dialog="open <id>"` opens the dialog with that id on
 /// click, and elements with `data-dialog="close"` inside a dialog close it —
 /// the header close button uses exactly this mechanism.
+///
+/// The dialog is named by its title. The title is rendered by another
+/// component, so the two are tied by an id, given to both:
+///
+/// ```ignore
+/// rsx! {
+///     <Dialog id="settings" aria_labelledby="settings-title">
+///         <DialogHeader title_id="settings-title">"Settings"</DialogHeader>
+///         <DialogBody>"…"</DialogBody>
+///     </Dialog>
+/// }
+/// ```
+///
+/// A dialog without a title is named with `aria_label`. A dialog that names
+/// neither is named on the client: `init_dialogs` ties it to its title, giving
+/// the title an id — which leaves the dialog unnamed until the client runs.
 #[derive(Default, AsRef, AsMut, Props)]
 #[const_str(CLASS = DIALOG)]
 #[props(builder)]
@@ -34,6 +52,15 @@ pub struct Dialog<'a> {
 
     /// When enabled, the dialog will be closed when the user clicks outside of it.
     pub light_dismiss: bool,
+
+    /// The id of the element naming the dialog: its title, the `title_id` of
+    /// [`DialogHeader`] or the `id` of [`DialogTitle`].
+    #[prop(into)]
+    pub aria_labelledby: Option<Cow<'a, str>>,
+
+    /// The name of a dialog that shows no title. It is not displayed.
+    #[prop(into)]
+    pub aria_label: Option<Cow<'a, str>>,
 
     #[as_ref]
     #[as_mut]
@@ -58,6 +85,8 @@ impl<'a> Renderable for Dialog<'a> {
                 style=[&style_line]
                 data-open=[open]
                 data-light-dismiss=[light_dismiss]
+                aria-labelledby=[&self.aria_labelledby]
+                aria-label=[&self.aria_label]
                 (self.get_attrs())
             >
                 (self.children)
@@ -75,6 +104,10 @@ impl<'a> Renderable for Dialog<'a> {
 /// [`DialogTitle`] and [`DialogHeaderActions`] to add actions next to the
 /// close button.
 ///
+/// `title_id` is the id of the title the header renders, for the
+/// `aria_labelledby` of the dialog to refer to; in a `bare` header the id goes
+/// to the [`DialogTitle`] itself.
+///
 /// Rendered as a `<div>`, not a `<header>`: `<dialog>` doesn't scope the banner
 /// landmark away, so a `<header>` here would expose a second `banner` next to
 /// the page's own.
@@ -83,6 +116,10 @@ impl<'a> Renderable for Dialog<'a> {
 #[props(builder)]
 pub struct DialogHeader<'a> {
     pub bare: bool,
+
+    /// The id of the title rendered by the header. Has no effect with `bare`.
+    #[prop(into)]
+    pub title_id: Cow<'a, str>,
 
     #[as_ref]
     #[as_mut]
@@ -97,15 +134,17 @@ impl<'a> Renderable for DialogHeader<'a> {
         let class_line = self.class_line_with(&[Self::CLASS]);
         let style_line = self.style_line_with(&[]);
 
+        let title_id: &str = &self.title_id;
+
         rsx! {
             <div id=[id] class=[&class_line] style=[&style_line] (self.get_attrs())>
                 @if self.bare {
                     (self.children)
                 } @else {
                     @if let Some(title) = &self.children {
-                        <DialogTitle>(title)</DialogTitle>
+                        <DialogTitle id=(title_id)>(title)</DialogTitle>
                     } @else {
-                        <DialogTitle/>
+                        <DialogTitle id=(title_id)/>
                     }
                     <DialogHeaderActions/>
                 }

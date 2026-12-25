@@ -54,8 +54,8 @@ pub fn overview() -> impl Renderable {
         </p>
         <CodeExample>
             <CodeExamplePreview resize=true>
-                <Dialog id="dialog-overview">
-                    <DialogHeader>"Dialog"</DialogHeader>
+                <Dialog id="dialog-overview" aria_labelledby="dialog-overview-title">
+                    <DialogHeader title_id="dialog-overview-title">"Dialog"</DialogHeader>
                     <DialogBody>
                         "This is a standard dialog. You can put any content you want in here!"
                     </DialogBody>
@@ -67,8 +67,8 @@ pub fn overview() -> impl Renderable {
             </CodeExamplePreview>
             <CodeExampleSource copy_button=true>
                 <code class="language-html">r#"
-                    <Dialog id="dialog-overview">
-                        <DialogHeader>"Dialog"</DialogHeader>
+                    <Dialog id="dialog-overview" aria_labelledby="dialog-overview-title">
+                        <DialogHeader title_id="dialog-overview-title">"Dialog"</DialogHeader>
                         <DialogBody>
                             "This is a standard dialog. You can put any content you want in here!"
                         </DialogBody>
@@ -88,6 +88,11 @@ pub fn overview() -> impl Renderable {
             <CodeExampleButton color_scheme=true direction=true>"Code"</CodeExampleButton>
         </CodeExample>
 
+        <p>"The dialog is named by its title: give the title an id with "<code>"title_id"</code>" and refer to it "
+            "with "<code>"aria_labelledby"</code>", so the dialog is named in the markup itself. A dialog that names "
+            "nothing is tied to its title by "<code>"init_dialogs"</code>" on the client."
+        </p>
+
         <Head level=H2 id="examples" anchor=true>
             "Examples"
         </Head>
@@ -95,11 +100,11 @@ pub fn overview() -> impl Renderable {
             "Without a Header"
         </Head>
         <p>"To render a dialog without a header, leave out "<code>"DialogHeader"</code>". Without a visible "
-            "title, label the dialog with an "<code>"aria-label"</code>" attribute."
+            "title, name the dialog with "<code>"aria_label"</code>"."
         </p>
         <CodeExample>
             <CodeExamplePreview resize=true>
-                <Dialog id="dialog-without-header" attrs=(attrs!["aria-label" = &"Dialog"])>
+                <Dialog id="dialog-without-header" aria_label="Dialog">
                     <DialogBody>
                         "Look ma, no header! Sometimes you just need a clean, simple dialog."
                     </DialogBody>
@@ -111,7 +116,7 @@ pub fn overview() -> impl Renderable {
             </CodeExamplePreview>
             <CodeExampleSource copy_button=true>
                 <code class="language-html">r#"
-                    <Dialog id="dialog-without-header" attrs=(attrs!["aria-label" = &"Dialog"])>
+                    <Dialog id="dialog-without-header" aria_label="Dialog">
                         <DialogBody>
                             "Look ma, no header! Sometimes you just need a clean, simple dialog."
                         </DialogBody>
@@ -330,9 +335,9 @@ pub fn overview() -> impl Renderable {
         </p>
         <CodeExample>
             <CodeExamplePreview resize=true>
-                <Dialog id="dialog-header-actions">
+                <Dialog id="dialog-header-actions" aria_labelledby="dialog-header-actions-title">
                     <DialogHeader bare=true>
-                        <DialogTitle>"Dialog"</DialogTitle>
+                        <DialogTitle id="dialog-header-actions-title">"Dialog"</DialogTitle>
                         <DialogHeaderActions>
                             <Button class="new-window" appearance=Plain attrs=(attrs!["aria-label" = &"Open in new window"])>
                                 <span class=ICON>
@@ -352,9 +357,9 @@ pub fn overview() -> impl Renderable {
             </CodeExamplePreview>
             <CodeExampleSource copy_button=true>
                 <code class="language-html">r#"
-                    <Dialog id="dialog-header-actions">
+                    <Dialog id="dialog-header-actions" aria_labelledby="dialog-header-actions-title">
                         <DialogHeader bare=true>
-                            <DialogTitle>"Dialog"</DialogTitle>
+                            <DialogTitle id="dialog-header-actions-title">"Dialog"</DialogTitle>
                             <DialogHeaderActions>
                                 <Button class="new-window" appearance=Plain attrs=(attrs!["aria-label" = &"Open in new window"])>
                                     <span class=ICON>

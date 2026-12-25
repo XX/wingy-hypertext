@@ -145,3 +145,51 @@ fn additional_attributes() {
     let drawer = rsx! { <Drawer id="the-drawer" class="test" style="--size: 50vw"/> };
     assert_eq!(drawer.render().as_inner(), &expected);
 }
+
+#[test]
+fn named_by_title() {
+    let expected = format!(
+        r#"<dialog id="menu" class="drawer start" aria-labelledby="menu-title">{}</dialog>"#,
+        header("Menu").replace(
+            r#"<h2 class="drawer-title">"#,
+            r#"<h2 id="menu-title" class="drawer-title">"#
+        ),
+    );
+
+    let drawer_header = DrawerHeader::builder().title_id("menu-title").children(&"Menu");
+    let drawer = Drawer::builder()
+        .id("menu")
+        .aria_labelledby("menu-title")
+        .children(&drawer_header);
+    assert_eq!(drawer.render().as_inner(), &expected);
+
+    let drawer = rsx! {
+        <Drawer id="menu" aria_labelledby="menu-title">
+            <DrawerHeader title_id="menu-title">"Menu"</DrawerHeader>
+        </Drawer>
+    };
+    assert_eq!(drawer.render().as_inner(), &expected);
+
+    // A bare header renders no title of its own: the id goes to the title itself
+    let drawer = rsx! {
+        <Drawer id="menu" aria_labelledby="menu-title">
+            <DrawerHeader bare=true title_id="ignored">
+                <DrawerTitle id="menu-title">"Menu"</DrawerTitle>
+                <DrawerHeaderActions/>
+            </DrawerHeader>
+        </Drawer>
+    };
+    assert_eq!(drawer.render().as_inner(), &expected);
+}
+
+#[test]
+fn named_without_header() {
+    let expected = r#"<dialog class="drawer start" aria-label="Menu"><div class="drawer-body">Body</div></dialog>"#;
+
+    let drawer_body = DrawerBody::builder().children(&"Body");
+    let drawer = Drawer::builder().aria_label("Menu").children(&drawer_body);
+    assert_eq!(drawer.render().as_inner(), &expected);
+
+    let drawer = rsx! { <Drawer aria_label="Menu"><DrawerBody>"Body"</DrawerBody></Drawer> };
+    assert_eq!(drawer.render().as_inner(), &expected);
+}
