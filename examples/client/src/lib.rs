@@ -36,6 +36,7 @@ use wingy_hypertext_web::helper::popup::{init_popups, listen_popups};
 use wingy_hypertext_web::layout::accordion::{init_accordions, listen_accordions};
 use wingy_hypertext_web::layout::details::{init_details, listen_details};
 use wingy_hypertext_web::layout::dialog::{init_dialogs, listen_dialogs};
+use wingy_hypertext_web::layout::divider::init_dividers;
 use wingy_hypertext_web::layout::drawer::{init_drawers, listen_drawers};
 use wingy_hypertext_web::util::event;
 use wingy_hypertext_web::{
@@ -103,6 +104,7 @@ pub fn reinit() {
     init_accordions();
     init_drawers();
     init_dialogs();
+    init_dividers();
     helper::animation::init_animation_overview();
     helper::popup::init_popup_overview();
 }
