@@ -176,16 +176,43 @@ fn active_item(dropdown: &Element) -> Option<Element> {
     dropdown.query_selector(".dropdown-item.active").ok()?
 }
 
+/// The element of `dropdown` holding the focus, if it carries `class`.
+fn focused_in(dropdown: &Element, class: &str) -> Option<Element> {
+    dom::correct::document().active_element().filter(|focused| {
+        focused.class_list().contains(class)
+            && focused
+                .closest(".dropdown")
+                .ok()
+                .flatten()
+                .is_some_and(|owner| owner.is_same_node(Some(dropdown)))
+    })
+}
+
+/// Gives the keyboard to `item` without marking it: where a pointer has led
+/// it — into a submenu it has opened, back to the item of one it has closed.
+/// The item holds the focus, so the keys go on from it, and the first of them
+/// marks an item as the active one. This is the focus `wa-dropdown-item` takes
+/// from a pointer, which the browser draws no ring for.
+fn focus_item(dropdown: &Element, item: &Element) {
+    set_active_item(dropdown, None);
+    if let Some(html) = item.maybe_as_html() {
+        focus_without_scroll(html);
+    }
+}
+
+/// The item the keyboard is on: the active one, or the one a pointer has led
+/// the focus to.
+fn current_item(dropdown: &Element) -> Option<Element> {
+    active_item(dropdown).or_else(|| focused_in(dropdown, "dropdown-item"))
+}
+
 /// The menu level the keyboard currently operates on: the one holding the
-/// active item, the one holding the focus itself, or the top-level menu.
+/// current item, the one holding the focus itself, or the top-level menu.
 fn current_menu(dropdown: &Element) -> Option<Element> {
-    active_item(dropdown)
+    current_item(dropdown)
         .and_then(|item| item.parent_element())
-        .or_else(|| {
-            dom::correct::document()
-                .active_element()
-                .filter(|focused| dropdown.contains(Some(focused)))
-        })
+        .or_else(|| dom::correct::document().active_element())
+        .filter(|level| dropdown.contains(Some(level)))
         .filter(|level| {
             let classes = level.class_list();
             classes.contains("dropdown-menu") || classes.contains("dropdown-submenu")
@@ -452,6 +479,12 @@ pub fn reposition_open_submenus() {
     }
 }
 
+/// Opens the submenu of `item`. The keyboard follows a submenu that opens, as
+/// in `wa-dropdown-item`: it goes to its first item, whether a key or a pointer
+/// has opened it. `focus_first` tells that a key has: the item is marked as the
+/// active one then, and a submenu that is open already takes the keyboard too.
+/// A pointer moving over the item of an open submenu must not take the keyboard
+/// back to the first item of it.
 pub async fn open_submenu(item: Element, focus_first: bool) -> Option<()> {
     let submenu = submenu_of(&item)?;
     if is_disabled(&item) {
@@ -463,7 +496,8 @@ pub async fn open_submenu(item: Element, focus_first: bool) -> Option<()> {
         close_submenus_outside(&dropdown, &item);
     }
 
-    if !is_submenu_open(&item) {
+    let opened_now = !is_submenu_open(&item);
+    if opened_now {
         item.class_list().add_1("submenu-open").ok();
         item.set_attribute("aria-expanded", "true").ok();
         // A submenu that is still fading out stops doing so: its hide
@@ -476,12 +510,24 @@ pub async fn open_submenu(item: Element, focus_first: bool) -> Option<()> {
         animate_with_class(&submenu, "show").await.ok();
     }
 
-    // Closed while it was fading in: there is nothing to focus in it.
-    if focus_first
-        && is_submenu_open(&item)
-        && let Some(dropdown) = item.closest(".dropdown").ok().flatten()
-    {
-        set_active_item(&dropdown, enabled_items(&submenu).next().as_ref());
+    // Closed while it was fading in, by itself or with a submenu it is nested
+    // in: there is nothing to focus in it.
+    if !is_submenu_open(&item) {
+        return Some(());
+    }
+
+    // The keyboard may have moved into the submenu while it was fading in
+    let dropdown = item.closest(".dropdown").ok()??;
+    let holds_keyboard = current_item(&dropdown).is_some_and(|current| submenu.contains(Some(&current)));
+    if holds_keyboard {
+        return Some(());
+    }
+
+    let first = enabled_items(&submenu).next();
+    if focus_first {
+        set_active_item(&dropdown, first.as_ref());
+    } else if opened_now && let Some(first) = &first {
+        focus_item(&dropdown, first);
     }
 
     Some(())
@@ -501,16 +547,19 @@ pub async fn close_submenu(item: Element) -> Option<()> {
     item.class_list().remove_1("submenu-open").ok();
     item.set_attribute("aria-expanded", "false").ok();
 
-    // The keyboard was in the submenu and a pointer closes it: the active item
-    // is about to be hidden, and the keys would go on moving along the hidden
-    // level. The level of the item takes the focus over, as a menu opened by
-    // a pointer does.
+    // The keyboard was in the submenu: the item it is on is about to be hidden,
+    // and the keys would go on moving along the hidden level. The keyboard
+    // returns to the item of the submenu, as the key that leaves it does and
+    // as `wa-dropdown-item` does when a pointer closes its submenu. The item
+    // is marked only if the one the keyboard leaves was.
     if let Some(dropdown) = item.closest(".dropdown").ok().flatten()
-        && active_item(&dropdown).is_some_and(|active| submenu.contains(Some(&active)))
+        && let Some(current) = current_item(&dropdown)
+        && submenu.contains(Some(&current))
     {
-        set_active_item(&dropdown, None);
-        if let Some(level) = item.parent_element().and_then(CastToHtmlElement::maybe_into_html) {
-            focus_without_scroll(&level);
+        if current.class_list().contains("active") {
+            set_active_item(&dropdown, Some(&item));
+        } else {
+            focus_item(&dropdown, &item);
         }
     }
 
@@ -847,7 +896,7 @@ pub fn handle_keydown(event: &Event) -> Option<()> {
 
     let menu = current_menu(&dropdown)?;
     let items: Vec<_> = enabled_items(&menu).collect();
-    let active = active_item(&dropdown);
+    let active = current_item(&dropdown);
 
     // Submenus open towards the end side, so the arrows swap in right-to-left
     let (enter_key, leave_key) = if is_rtl(&dropdown) {
