@@ -64,6 +64,9 @@ struct LongPress {
     point: (f64, f64),
 }
 
+/// A point of the viewport, in CSS pixels.
+type Point = (f64, f64);
+
 thread_local! {
     static LONG_PRESS: Cell<Option<LongPress>> = const { Cell::new(None) };
 
@@ -76,7 +79,30 @@ thread_local! {
     /// the menu or on its area is dropped and the menu is not closed as if the
     /// press were outside of it.
     static RELEASE_GUARD: Cell<bool> = const { Cell::new(false) };
+
+    /// Two points the mouse has been at lately, the older one first, each
+    /// [`AIM_STEP`] or more from the next: the older one is the point the mouse
+    /// is heading from. Its last move alone tells no direction — a hand moving
+    /// across the screen goes a pixel down as often as a pixel aside.
+    static TRAIL: Cell<Option<(Point, Point)>> = const { Cell::new(None) };
+
+    /// The pending hover of an item the mouse is crossing on its way to an open
+    /// submenu: see [`is_aiming`].
+    static AIM_TIMER: Cell<Option<i32>> = const { Cell::new(None) };
 }
+
+/// How long an item crossed on the way to a submenu waits to be hovered, in
+/// milliseconds: a mouse that stops on it, or turns away from the submenu,
+/// hovers it after all.
+const AIM_DELAY: i32 = 100;
+
+/// How far the mouse goes before the point it is heading from follows it, in
+/// CSS pixels.
+const AIM_STEP: f64 = 4.0;
+
+/// How far beyond the top and the bottom of a submenu the mouse may aim, in
+/// CSS pixels: a hand doesn't move in a straight line.
+const AIM_SLACK: f64 = 4.0;
 
 /// What a dropdown is opened by as a context menu: the area it was asked for on
 /// and the point of the viewport to open at.
@@ -369,6 +395,7 @@ async fn hide(dropdown: Element, source: Element) -> Option<()> {
     }
 
     RELEASE_GUARD.set(false);
+    cancel_aim();
     close_all_submenus(&dropdown);
     dropdown.class_list().remove_1("open").ok();
     unmark_context_area(&dropdown);
@@ -910,21 +937,178 @@ pub fn handle_mousedown(event: &Event) -> Option<()> {
 }
 
 /// Opens the submenu of the hovered item and collapses the submenus left behind.
-pub fn handle_mouseover(event: &Event) -> Option<()> {
-    let target = event.target()?.maybe_into_element()?;
-    let item = target.closest(".dropdown-item").ok()??;
+fn hover_item(item: &Element) -> Option<()> {
     let dropdown = item.closest(".dropdown").ok()??;
-
     if !is_open(&dropdown) {
         return None;
     }
 
-    if submenu_of(&item).is_some() && !is_disabled(&item) {
+    if submenu_of(item).is_some() && !is_disabled(item) {
+        let item = item.clone();
         spawn_local(async move {
             open_submenu(item, false).await;
         });
     } else {
-        close_submenus_outside(&dropdown, &item);
+        close_submenus_outside(&dropdown, item);
+    }
+
+    Some(())
+}
+
+/// The open submenu hovering `item` would collapse: the one of another item of
+/// its menu level.
+fn submenu_left_behind(item: &Element) -> Option<Element> {
+    let open = item
+        .parent_element()?
+        .query_selector(":scope > .dropdown-item.submenu-open")
+        .ok()??;
+    if open.is_same_node(Some(item)) {
+        return None;
+    }
+    submenu_of(&open)
+}
+
+/// The side of the line through `a` and `b` the point `p` is on, by its sign.
+fn side((px, py): (f64, f64), (ax, ay): (f64, f64), (bx, by): (f64, f64)) -> f64 {
+    (px - bx) * (ay - by) - (ax - bx) * (py - by)
+}
+
+/// Tells whether a mouse that moved `from` one point `to` another over `item`
+/// is on its way to the open submenu of a neighbour — the "safe triangle" of
+/// `wa-dropdown`. A submenu opens beside its item, so the straight way to it
+/// crosses the items next to its own, and hovering them would collapse the
+/// submenu before the mouse gets there. The mouse is heading for the submenu
+/// while it stays within the triangle between the point it comes from and the
+/// near edge of the submenu.
+///
+/// The near edge is told by where the submenu has been placed, not by the text
+/// direction: a submenu that didn't fit flips to the other side of its item.
+fn is_aiming(item: &Element, from: (f64, f64), to: (f64, f64)) -> bool {
+    let Some(submenu) = submenu_left_behind(item) else {
+        return false;
+    };
+
+    let rect = submenu.get_bounding_client_rect();
+    let on_left = submenu
+        .get_attribute("data-placement")
+        .is_some_and(|placement| placement.starts_with("left"));
+    let edge = if on_left { rect.right() } else { rect.left() };
+
+    heads_for_edge(
+        from,
+        to,
+        edge,
+        rect.top() - AIM_SLACK,
+        rect.bottom() + AIM_SLACK,
+        on_left,
+    )
+}
+
+/// Tells whether the point `to` is within the triangle between the point
+/// `from` and the vertical edge at `edge`, from `top` to `bottom`. `on_left`
+/// tells that the edge is to the left of the mouse, not to the right.
+fn heads_for_edge(from: (f64, f64), to: (f64, f64), edge: f64, top: f64, bottom: f64, on_left: bool) -> bool {
+    // Heading away from the edge, or beyond it already
+    if (on_left && (to.0 >= from.0 || from.0 <= edge)) || (!on_left && (to.0 <= from.0 || from.0 >= edge)) {
+        return false;
+    }
+
+    let (top, bottom) = ((edge, top), (edge, bottom));
+    let sides = [side(to, from, top), side(to, top, bottom), side(to, bottom, from)];
+    let negative = sides.iter().any(|side| *side < 0.0);
+    let positive = sides.iter().any(|side| *side > 0.0);
+
+    !(negative && positive)
+}
+
+/// Drops the pending hover of an item crossed on the way to a submenu.
+fn cancel_aim() {
+    if let Some(timer) = AIM_TIMER.take() {
+        dom::correct::window().clear_timeout_with_handle(timer);
+    }
+}
+
+/// Puts the hover of `item` off: the mouse is crossing it on its way to a
+/// submenu. It is hovered after all if the mouse is still over it when the
+/// time is up — the hover is checked then, not now, so a mouse that left and
+/// came back in the meantime changes nothing.
+fn defer_hover(item: &Element) {
+    cancel_aim();
+
+    let item = item.clone();
+    let timer = dom::set_timeout(
+        move || {
+            AIM_TIMER.set(None);
+            if item.matches(":hover").unwrap_or(false) {
+                hover_item(&item);
+            }
+        },
+        AIM_DELAY,
+    );
+    AIM_TIMER.set(timer.ok());
+}
+
+fn mouse_point(event: &Event) -> Option<(f64, f64)> {
+    let mouse: &MouseEvent = event.dyn_ref()?;
+    Some((mouse.client_x(), mouse.client_y()))
+}
+
+/// Hovers the item the mouse has come over, unless it is only crossing it on
+/// its way to an open submenu.
+pub fn handle_mouseover(event: &Event) -> Option<()> {
+    let target = event.target()?.maybe_into_element()?;
+    let item = target.closest(".dropdown-item").ok()??;
+
+    let aiming = TRAIL
+        .get()
+        .zip(mouse_point(event))
+        .is_some_and(|((from, _), to)| is_aiming(&item, from, to));
+
+    if aiming {
+        defer_hover(&item);
+    } else {
+        cancel_aim();
+        hover_item(&item);
+    }
+
+    Some(())
+}
+
+/// Follows the mouse, and tells when it stops heading for a submenu: the item
+/// it was crossing is hovered at once then, without waiting.
+pub fn handle_mousemove(event: &Event) -> Option<()> {
+    let to = mouse_point(event)?;
+    let from = match TRAIL.get() {
+        Some((older, newer)) => {
+            if (to.0 - newer.0).hypot(to.1 - newer.1) >= AIM_STEP {
+                TRAIL.set(Some((newer, to)));
+            }
+            Some(older)
+        },
+        None => {
+            TRAIL.set(Some((to, to)));
+            None
+        },
+    };
+
+    AIM_TIMER.get()?;
+
+    let item = event
+        .target()
+        .and_then(|target| target.maybe_into_element())
+        .and_then(|target| target.closest(".dropdown-item").ok().flatten());
+    let Some(item) = item else {
+        // The mouse has left the items: there is nothing to hover
+        cancel_aim();
+        return Some(());
+    };
+
+    if from.is_some_and(|from| is_aiming(&item, from, to)) {
+        // Still on its way: the wait starts anew
+        defer_hover(&item);
+    } else {
+        cancel_aim();
+        hover_item(&item);
     }
 
     Some(())
@@ -1152,8 +1336,13 @@ pub fn listen_dropdowns() {
     document.add_steady_event_listener("mouseover", |event| {
         handle_mouseover(&event);
     });
+    document.add_steady_event_listener("mousemove", |event| {
+        handle_mousemove(&event);
+    });
     document.add_steady_event_listener("keydown", |event| {
         RELEASE_GUARD.set(false);
+        // The keyboard takes the menu over from a mouse that was crossing it
+        cancel_aim();
         handle_keydown(&event);
     });
     document.add_steady_event_listener("contextmenu", |event| {
@@ -1206,4 +1395,57 @@ pub fn listen_dropdowns() {
     window.add_steady_event_listener("resize", |_| {
         reposition_open_submenus();
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::heads_for_edge;
+
+    // A submenu to the right: its near edge at x = 200, from y = 100 to y = 300
+    fn right(from: (f64, f64), to: (f64, f64)) -> bool {
+        heads_for_edge(from, to, 200.0, 100.0, 300.0, false)
+    }
+
+    // The same submenu flipped to the left of a menu: its near edge at x = 0
+    fn left(from: (f64, f64), to: (f64, f64)) -> bool {
+        heads_for_edge(from, to, 0.0, 100.0, 300.0, true)
+    }
+
+    #[test]
+    fn straight_and_diagonal_ways_to_the_submenu() {
+        assert!(right((100.0, 110.0), (110.0, 110.0)));
+        // Down across the items below, towards the bottom of the submenu
+        assert!(right((100.0, 110.0), (110.0, 125.0)));
+        assert!(right((100.0, 110.0), (150.0, 200.0)));
+        // Up towards its top
+        assert!(right((100.0, 250.0), (110.0, 240.0)));
+    }
+
+    #[test]
+    fn moving_along_the_menu_is_not_aiming() {
+        // Straight down, and down with a drift too small to reach the submenu
+        assert!(!right((100.0, 110.0), (100.0, 130.0)));
+        assert!(!right((100.0, 110.0), (102.0, 140.0)));
+        // Away from the submenu
+        assert!(!right((100.0, 110.0), (90.0, 115.0)));
+        // Steeper than the way to its bottom corner
+        assert!(!right((100.0, 290.0), (110.0, 320.0)));
+    }
+
+    #[test]
+    fn beyond_the_edge_is_not_aiming() {
+        assert!(!right((210.0, 150.0), (220.0, 150.0)));
+        assert!(!left((-10.0, 150.0), (-20.0, 150.0)));
+    }
+
+    #[test]
+    fn flipped_submenu_is_aimed_at_leftwards() {
+        assert!(left((100.0, 110.0), (90.0, 125.0)));
+        assert!(left((100.0, 110.0), (50.0, 200.0)));
+        assert!(!left((100.0, 110.0), (110.0, 125.0)));
+        assert!(!left((100.0, 110.0), (100.0, 130.0)));
+        // A move towards the right is not a way to a submenu on the left,
+        // whatever the direction of the text
+        assert!(!right((100.0, 110.0), (90.0, 125.0)));
+    }
 }
