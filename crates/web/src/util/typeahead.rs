@@ -28,7 +28,9 @@ impl TypeaheadKey {
         if key == "Backspace" {
             Some(Self::Backspace)
         } else if key.chars().count() == 1 {
-            Some(Self::Char(key.chars().next()?.to_ascii_lowercase()))
+            // Lowercased the way the labels are, not only within ASCII: a
+            // letter typed with [Shift] or [Caps Lock] matches in any script
+            Some(Self::Char(key.chars().next()?.to_lowercase().next()?))
         } else {
             None
         }
@@ -46,4 +48,26 @@ pub fn update_typeahead_buffer(element: &Element, key: TypeaheadKey) -> String {
         .set_attribute("data-typeahead-time", &Date::now().to_string())
         .ok();
     buffer
+}
+
+#[cfg(test)]
+mod tests {
+    use super::TypeaheadKey;
+
+    #[test]
+    fn keys_are_lowercased_in_any_script() {
+        assert_eq!(TypeaheadKey::new("A"), Some(TypeaheadKey::Char('a')));
+        assert_eq!(TypeaheadKey::new("a"), Some(TypeaheadKey::Char('a')));
+        assert_eq!(TypeaheadKey::new("Ф"), Some(TypeaheadKey::Char('ф')));
+        assert_eq!(TypeaheadKey::new("É"), Some(TypeaheadKey::Char('é')));
+        assert_eq!(TypeaheadKey::new("7"), Some(TypeaheadKey::Char('7')));
+    }
+
+    #[test]
+    fn only_single_characters_and_backspace_are_keys() {
+        assert_eq!(TypeaheadKey::new("Backspace"), Some(TypeaheadKey::Backspace));
+        assert_eq!(TypeaheadKey::new("Enter"), None);
+        assert_eq!(TypeaheadKey::new("ArrowDown"), None);
+        assert_eq!(TypeaheadKey::new(""), None);
+    }
 }

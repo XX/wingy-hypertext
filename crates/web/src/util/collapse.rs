@@ -8,37 +8,18 @@
 //! A generation counter on the owner element tells a finished animation
 //! whether a newer expand/collapse has started in the meantime.
 
-use js_sys::{Array, Object, Reflect};
-use wasm_bindgen::{JsCast, JsValue};
+use js_sys::{Array, Object};
+use wasm_bindgen::JsCast;
 use wasm_dom as dom;
 use wasm_dom::existing::JsObjectAccess;
 use web_sys::{Animation, Element, HtmlElement, KeyframeAnimationOptions};
 
 use crate::util::animate::{animate, prefers_reduced_motion};
 use crate::util::convert::parse_duration_style;
-
-/// The generation of the latest expand/collapse of an element. It is a
-/// property on the element object rather than an attribute, so htmx doesn't
-/// snapshot it into the history cache.
-const GENERATION: &str = "wgCollapseGeneration";
+pub use crate::util::generation::{bump_generation, generation};
 
 /// Set on the body while it animates: the styles clip its overflow then.
 pub const ANIMATING: &str = "animating";
-
-pub fn generation(owner: &Element) -> u32 {
-    Reflect::get(owner, &JsValue::from_str(GENERATION))
-        .ok()
-        .and_then(|value| value.as_f64())
-        .map(|value| value as u32)
-        .unwrap_or(0)
-}
-
-/// Starts a new expand/collapse of the owner, outdating any running one.
-pub fn bump_generation(owner: &Element) -> u32 {
-    let generation = generation(owner) + 1;
-    Reflect::set(owner, &JsValue::from_str(GENERATION), &JsValue::from(generation)).ok();
-    generation
-}
 
 struct Timing {
     show_duration: f64,

@@ -24,12 +24,12 @@ pub async fn linear_animate(element: &Element, keyframes: &JsValue, duration: f6
 }
 
 /// Applies a class to animate an element, removing it once the animation finishes (or if there is none).
+///
+/// A class that is there already is being animated by an earlier call: this one
+/// waits for the same animation instead of returning at once, so whoever asks
+/// last still hears of its end.
 pub async fn animate_with_class(element: &Element, class_name: &str) -> Result<(), JsValue> {
     let class_list = element.class_list();
-
-    if class_list.contains(class_name) {
-        return Ok(());
-    }
     class_list.add_1(class_name)?;
 
     // Ждём один кадр, чтобы анимация (если она есть) успела стартовать
@@ -42,8 +42,14 @@ pub async fn animate_with_class(element: &Element, class_name: &str) -> Result<(
         let (tx, rx) = oneshot::channel::<()>();
         let mut tx = Some(tx);
 
-        let callback = dom::event::closure(move |_event| {
-            if let Some(tx) = tx.take() {
+        // The events bubble: the end of an animation of a descendant — a
+        // submenu fading in inside of a menu — is not the end of this one.
+        let animated = element.clone();
+        let callback = dom::event::closure(move |event: web_sys::Event| {
+            let own = event
+                .target()
+                .is_some_and(|target| JsValue::from(target) == JsValue::from(animated.clone()));
+            if own && let Some(tx) = tx.take() {
                 tx.send(()).ok();
             }
         });
