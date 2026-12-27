@@ -1,6 +1,7 @@
 //! A `Tooltip` behavior: showing and hiding the tooltip with animations, the
 //! `hover`, `focus`, `click` and `manual` triggers with their delays, dismissal
-//! with [Escape], and wiring the anchor's `aria-labelledby`. The tooltip is
+//! with [Escape] and by a press (light dismiss), and wiring the anchor's
+//! `aria-labelledby`. The tooltip is
 //! anchored with the popup helper (`helper::popup`), and the state lives
 //! entirely in the DOM (classes and attributes), matching the markup produced
 //! by `wingy_hypertext::component::tooltip`.
@@ -12,7 +13,7 @@ use wasm_dom as dom;
 use wasm_dom::event::EventListener;
 use wasm_dom::existing::JsObjectAccess;
 use wasm_dom::existing::access::CastToElement;
-use web_sys::{Element, Event, KeyboardEvent, MouseEvent};
+use web_sys::{Element, Event, KeyboardEvent, MouseEvent, PointerEvent};
 
 use crate::helper::popup;
 use crate::util::animate::animate_with_class;
@@ -29,6 +30,12 @@ const DEFAULT_HIDE_DELAY: i32 = 0;
 /// a stack of dismissibles for this; the markup already tells us which of them
 /// are open.
 const DISMISSIBLE_ABOVE: &str = ".dropdown.open, .drawer.open, .dialog.open";
+
+/// Set on a tooltip dismissed by a press of its anchor: it stays hidden until
+/// the pointer leaves the anchor or the anchor loses the focus. Without it the
+/// tooltip of a button would come back over the button the moment it is
+/// pressed — the pointer is still on it, and the press focuses it.
+const DISMISSED: &str = "data-dismissed";
 
 pub fn tooltips() -> impl Iterator<Item = Element> {
     dom::existing::select_all_elements(".tooltip")
@@ -111,7 +118,10 @@ async fn hide(tooltip: Element, source: Element) -> Option<()> {
     let detail = Object::new();
     detail.set("source", source);
 
-    if !event::dispatch_custom(&tooltip, event::HIDE, true, true, detail.as_ref()).unwrap_or(true) {
+    // A disabled tooltip must close, so its `wg-hide` can't be canceled
+    let cancelable = !is_disabled(&tooltip);
+    let proceed = event::dispatch_custom(&tooltip, event::HIDE, true, cancelable, detail.as_ref()).unwrap_or(true);
+    if cancelable && !proceed {
         return None;
     }
 
@@ -193,6 +203,33 @@ fn set_tooltip_open_delayed(tooltip: &Element, open: bool, source: &Element) {
 }
 
 //
+// Light dismiss
+//
+
+fn is_dismissed(tooltip: &Element) -> bool {
+    tooltip.has_attribute(DISMISSED)
+}
+
+/// Lets a tooltip dismissed by a press show again.
+fn rearm(tooltip: &Element) {
+    tooltip.remove_attribute(DISMISSED).ok();
+}
+
+/// Hides the tooltip, or drops its pending show, and keeps it hidden until it
+/// is re-armed.
+fn light_dismiss(tooltip: &Element, source: &Element) {
+    tooltip.set_attribute(DISMISSED, "").ok();
+    set_tooltip_open(tooltip, false, source);
+}
+
+/// Whether a press dismisses the tooltip: one shown by hover or focus. A
+/// `click` tooltip is toggled by the press instead, and a `manual` one is up
+/// to the page.
+fn dismisses_on_press(tooltip: &Element) -> bool {
+    !has_trigger(tooltip, "click") && !has_trigger(tooltip, "manual")
+}
+
+//
 // Event handlers
 //
 
@@ -219,7 +256,7 @@ pub fn handle_mouseover(event: &Event) -> Option<()> {
     }
 
     for tooltip in tooltips_of_anchor(&target) {
-        if has_trigger(&tooltip, "hover") {
+        if has_trigger(&tooltip, "hover") && !is_dismissed(&tooltip) {
             set_tooltip_open_delayed(&tooltip, true, &target);
         }
     }
@@ -235,10 +272,6 @@ pub fn handle_mouseout(event: &Event) -> Option<()> {
     let related = mouse.related_target().and_then(|related| related.maybe_into_element());
 
     let hide_unless_still_hovered = |tooltip: &Element| {
-        if !has_trigger(tooltip, "hover") {
-            return;
-        }
-
         // The pointer is still on the anchor or on the tooltip when it merely
         // moved between their children: `relatedTarget` is what it moved onto.
         if let Some(related) = &related {
@@ -248,7 +281,13 @@ pub fn handle_mouseout(event: &Event) -> Option<()> {
             }
         }
 
-        set_tooltip_open_delayed(tooltip, false, &target);
+        // The pointer has fully left, so hovering can show the tooltip again
+        // after a light dismiss
+        rearm(tooltip);
+
+        if has_trigger(tooltip, "hover") {
+            set_tooltip_open_delayed(tooltip, false, &target);
+        }
     };
 
     if let Some(tooltip) = target.closest(".tooltip").ok().flatten() {
@@ -269,7 +308,7 @@ pub fn handle_focusin(event: &Event) -> Option<()> {
     let target = event.target()?.maybe_into_element()?;
 
     for tooltip in tooltips_of_anchor(&target) {
-        if has_trigger(&tooltip, "focus") {
+        if has_trigger(&tooltip, "focus") && !is_dismissed(&tooltip) {
             set_tooltip_open(&tooltip, true, &target);
         }
     }
@@ -281,6 +320,10 @@ pub fn handle_focusout(event: &Event) -> Option<()> {
     let target = event.target()?.maybe_into_element()?;
 
     for tooltip in tooltips_of_anchor(&target) {
+        // Moving the focus away re-arms the tooltip after a light dismiss. A
+        // finger leaves no `mouseout` behind, so for it this is the only way.
+        rearm(&tooltip);
+
         if has_trigger(&tooltip, "focus") {
             set_tooltip_open(&tooltip, false, &target);
         }
@@ -289,13 +332,53 @@ pub fn handle_focusout(event: &Event) -> Option<()> {
     Some(())
 }
 
-/// Toggles the tooltip of the clicked anchor.
+/// Dismisses the hover and focus tooltips of the anchor a pointer went down
+/// on, before the press focuses the anchor: the tooltip doesn't flash over
+/// what is being pressed.
+///
+/// Not for a finger: its tap is what shows the tooltip — the hover and the
+/// focus it stands for come after the press — and it must not dismiss it.
+pub fn handle_pointerdown(event: &Event) -> Option<()> {
+    let pointer: &PointerEvent = event.dyn_ref()?;
+    if pointer.pointer_type() == "touch" {
+        return None;
+    }
+    let target = event.target()?.maybe_into_element()?;
+
+    for tooltip in tooltips_of_anchor(&target) {
+        if dismisses_on_press(&tooltip) {
+            light_dismiss(&tooltip, &target);
+        }
+    }
+
+    Some(())
+}
+
+/// Toggles the `click` tooltips of the clicked anchor, and dismisses the open
+/// tooltips the click is outside the anchor of.
 pub fn handle_click(event: &Event) -> Option<()> {
     let target = event.target()?.maybe_into_element()?;
+    // A click of a pointer counts its presses; one made by a key or by a
+    // script has none.
+    let by_pointer = event.dyn_ref::<MouseEvent>().is_some_and(|mouse| mouse.detail() > 0);
 
     for tooltip in tooltips_of_anchor(&target) {
         if has_trigger(&tooltip, "click") {
             set_tooltip_open(&tooltip, !is_open(&tooltip), &target);
+        } else if !by_pointer && dismisses_on_press(&tooltip) {
+            // The presses of a pointer are dismissed as they go down. The
+            // click a tap ends with must not dismiss the tooltip the tap has
+            // just shown.
+            light_dismiss(&tooltip, &target);
+        }
+    }
+
+    // A click anywhere else, the tooltip itself included, hides it. The page
+    // alone hides a `manual` one.
+    for tooltip in open_tooltips() {
+        let on_anchor = anchor_of(&tooltip).is_some_and(|anchor| anchor.contains(Some(&target)));
+        if !on_anchor && !has_trigger(&tooltip, "manual") {
+            set_tooltip_open(&tooltip, false, &target);
         }
     }
 
@@ -354,6 +437,7 @@ fn add_to_aria_labelledby(anchor: &Element, id: &str) {
 pub fn init_tooltips() {
     for tooltip in tooltips() {
         cancel_pending(&tooltip);
+        rearm(&tooltip);
         tooltip.class_list().remove_1("open").ok();
 
         if let Some(body) = popup_body(&tooltip) {
@@ -390,6 +474,9 @@ pub fn listen_tooltips() {
     });
     document.add_steady_event_listener("focusout", |event| {
         handle_focusout(&event);
+    });
+    document.add_steady_event_listener("pointerdown", |event| {
+        handle_pointerdown(&event);
     });
     document.add_steady_event_listener("click", |event| {
         handle_click(&event);
