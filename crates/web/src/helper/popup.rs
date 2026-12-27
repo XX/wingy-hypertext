@@ -130,6 +130,10 @@ pub struct PopupConfig {
     pub flip: bool,
     pub flip_padding: f64,
     pub shift: bool,
+    /// Shifts the popup along the main axis too, over its anchor if it has to:
+    /// for a popup that must stay in view even where neither side of the
+    /// anchor has room for it — a submenu on a narrow screen.
+    pub shift_main: bool,
     pub shift_padding: f64,
     pub sync: Option<String>,
     pub auto_size: Option<String>,
@@ -151,6 +155,7 @@ impl PopupConfig {
             flip: false,
             flip_padding: 0.0,
             shift: false,
+            shift_main: false,
             shift_padding: 0.0,
             sync: None,
             auto_size: None,
@@ -204,6 +209,7 @@ fn read_config(host: &Element) -> PopupConfig {
         flip: host.has_attribute("data-flip"),
         flip_padding: number_attr(host, "data-flip-padding", 0.0),
         shift: host.has_attribute("data-shift"),
+        shift_main: false,
         shift_padding: number_attr(host, "data-shift-padding", 0.0),
         sync: host.get_attribute("data-sync"),
         auto_size: host.get_attribute("data-auto-size"),
@@ -337,6 +343,13 @@ pub fn place(
     place_at(&Rect::from_element(anchor), popup, config, size_host)
 }
 
+/// Moves the start of a span of `size` back into a viewport of
+/// `viewport_size`, `padding` away from its edges. A span that is too long to
+/// fit keeps its start in view, and overflows at its end.
+fn shift_into_view(start: f64, size: f64, viewport_size: f64, padding: f64) -> f64 {
+    start.min(viewport_size - size - padding).max(padding)
+}
+
 fn place_at(
     anchor_rect: &Rect,
     popup: &HtmlElement,
@@ -464,9 +477,23 @@ fn place_at(
         } else {
             (viewport.1, popup_height)
         };
-        let max = viewport_size - popup_size - config.shift_padding;
-        cross = cross.min(max).max(config.shift_padding);
+        cross = shift_into_view(cross, popup_size, viewport_size, config.shift_padding);
     }
+
+    // And along the main axis, where the side it is on has no room for it. The
+    // main coordinate is the distance of its near edge from the edge of the
+    // viewport it is measured from, whichever that is, so the same shift
+    // serves all four sides.
+    let main = if config.shift_main {
+        let (viewport_size, popup_size) = if side.is_vertical() {
+            (viewport.1, popup_height)
+        } else {
+            (viewport.0, popup_width)
+        };
+        shift_into_view(main, popup_size, viewport_size, config.shift_padding)
+    } else {
+        main
+    };
 
     let (cross_property, cross_reset) = if side.is_vertical() {
         ("left", "right")
@@ -782,4 +809,29 @@ pub fn listen_popups() {
     window.add_steady_event_listener("resize", |_| {
         reposition_active_popups();
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::shift_into_view;
+
+    #[test]
+    fn span_in_view_stays() {
+        assert_eq!(shift_into_view(100.0, 200.0, 800.0, 8.0), 100.0);
+        assert_eq!(shift_into_view(8.0, 200.0, 800.0, 8.0), 8.0);
+        assert_eq!(shift_into_view(592.0, 200.0, 800.0, 8.0), 592.0);
+    }
+
+    #[test]
+    fn span_beyond_an_edge_is_shifted_back() {
+        // Past the far edge: a submenu beside an item at the right of a narrow screen
+        assert_eq!(shift_into_view(300.0, 200.0, 360.0, 8.0), 152.0);
+        // Before the near edge
+        assert_eq!(shift_into_view(-40.0, 200.0, 800.0, 8.0), 8.0);
+    }
+
+    #[test]
+    fn span_too_long_keeps_its_start_in_view() {
+        assert_eq!(shift_into_view(100.0, 400.0, 360.0, 8.0), 8.0);
+    }
 }

@@ -30,7 +30,7 @@ use wingy_hypertext::class::{
     SUBMENU_ADJACENT, SUBMENU_OPEN,
 };
 
-use self::aim::{cancel_aim, handle_mousemove, handle_mouseover};
+use self::aim::{cancel_aim, handle_mouse_move, handle_mouse_over};
 pub use self::context::open_context_menu;
 use self::context::{
     CONTEXT_AREA_OPEN_SELECTOR, Context, RELEASE_GUARD, cancel_long_press, context_area, focus_target,
@@ -407,6 +407,9 @@ fn position_submenu(item: &Element, submenu: &Element) -> Option<()> {
     config.skidding = SUBMENU_SKIDDING;
     config.flip = true;
     config.shift = true;
+    // Over its item if it has to: on a narrow screen neither side of the item
+    // has room for a submenu, and a part of it out of view can't be reached
+    config.shift_main = true;
     config.shift_padding = SUBMENU_PADDING;
     config.auto_size = Some("vertical".to_string());
     config.auto_size_padding = SUBMENU_PADDING;
@@ -748,23 +751,30 @@ fn hover_item(item: &Element) -> Option<()> {
 // Initialization
 //
 
-/// Aligns the items of a menu level with each other: when one of them is
-/// checkable or opens a submenu, the others reserve the same space. This is
-/// what `wa-dropdown` does with its `checkbox-adjacent`/`submenu-adjacent`
-/// properties when the items are slotted in.
-fn sync_adjacent_items(container: &Element) {
+/// Tells the items of a menu level, and of the levels below it, of each other
+/// — what `wa-dropdown` does when the items are slotted in, and what an item
+/// can't know while it renders:
+///
+/// - when one of them is checkable or opens a submenu, the others reserve the same space
+///   (`checkbox-adjacent`/`submenu-adjacent`);
+/// - each one gets its place among them (`aria-posinset`/`aria-setsize`), for a screen reader to announce "2 of 5". The
+///   headings and the dividers between the items are in the way of counting them from the markup.
+fn sync_level_items(container: &Element) {
     let items: Vec<_> = items(container).collect();
     let has_checkbox = items.iter().any(is_checkbox);
     let has_submenu = items.iter().any(|item| submenu_of(item).is_some());
+    let size = items.len().to_string();
 
-    for item in &items {
+    for (index, item) in items.iter().enumerate() {
         item.class_list()
             .toggle_with_force(CHECKBOX_ADJACENT, has_checkbox)
             .ok();
         item.class_list().toggle_with_force(SUBMENU_ADJACENT, has_submenu).ok();
+        item.set_attribute("aria-posinset", &(index + 1).to_string()).ok();
+        item.set_attribute("aria-setsize", &size).ok();
 
         if let Some(submenu) = submenu_of(item) {
-            sync_adjacent_items(&submenu);
+            sync_level_items(&submenu);
         }
     }
 }
@@ -791,7 +801,7 @@ pub fn init_dropdowns() {
         if let Some(menu) = menu(&dropdown) {
             menu.class_list().remove_2(SHOW, HIDE).ok();
             menu.set_attribute("hidden", "").ok();
-            sync_adjacent_items(&menu);
+            sync_level_items(&menu);
         }
         if let Some(host) = popup_host(&dropdown) {
             popup::set_popup_active(&host, false);
@@ -820,11 +830,13 @@ pub fn listen_dropdowns() {
     document.add_steady_event_listener("mousedown", |event| {
         handle_mousedown(&event);
     });
-    document.add_steady_event_listener("mouseover", |event| {
-        handle_mouseover(&event);
+    // The pointer events rather than the mouse ones: they tell a mouse from a
+    // finger, which hovers nothing.
+    document.add_steady_event_listener("pointerover", |event| {
+        handle_mouse_over(&event);
     });
-    document.add_steady_event_listener("mousemove", |event| {
-        handle_mousemove(&event);
+    document.add_steady_event_listener("pointermove", |event| {
+        handle_mouse_move(&event);
     });
     document.add_steady_event_listener("contextmenu", |event| {
         handle_contextmenu(&event);

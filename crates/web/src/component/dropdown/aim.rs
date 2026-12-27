@@ -9,7 +9,7 @@ use std::cell::Cell;
 use wasm_bindgen::JsCast;
 use wasm_dom as dom;
 use wasm_dom::correct::access::CastToElement;
-use web_sys::{Element, Event, MouseEvent};
+use web_sys::{Element, Event, PointerEvent};
 
 use super::{ITEM_SELECTOR, OWN_OPEN_SUBMENU_ITEM_SELECTOR, Point, any_open, hover_item, submenu_of};
 
@@ -131,25 +131,28 @@ fn defer_hover(item: &Element) {
     AIM_TIMER.set(timer.ok());
 }
 
+/// Where the mouse of a pointer event is. A finger or a pen is not a mouse:
+/// it hovers nothing on its way, and the tap it ends with is a click. Opening
+/// a submenu under it before that click would let the click land on the
+/// submenu, where it overlaps its item.
 fn mouse_point(event: &Event) -> Option<Point> {
-    let mouse: &MouseEvent = event.dyn_ref()?;
-    Some((mouse.client_x(), mouse.client_y()))
+    let pointer: &PointerEvent = event.dyn_ref()?;
+    (pointer.pointer_type() == "mouse").then(|| (pointer.client_x(), pointer.client_y()))
 }
 
 /// Hovers the item the mouse has come over, unless it is only crossing it on
-/// its way to an open submenu.
-pub(super) fn handle_mouseover(event: &Event) -> Option<()> {
+/// its way to an open submenu. A finger or a pen hovers nothing: it opens a
+/// submenu with its tap.
+pub(super) fn handle_mouse_over(event: &Event) -> Option<()> {
     if !any_open() {
         return None;
     }
 
+    let to = mouse_point(event)?;
     let target = event.target()?.maybe_into_element()?;
     let item = target.closest(ITEM_SELECTOR).ok()??;
 
-    let aiming = TRAIL
-        .get()
-        .zip(mouse_point(event))
-        .is_some_and(|((from, _), to)| is_aiming(&item, from, to));
+    let aiming = TRAIL.get().is_some_and(|(from, _)| is_aiming(&item, from, to));
 
     if aiming {
         defer_hover(&item);
@@ -163,7 +166,7 @@ pub(super) fn handle_mouseover(event: &Event) -> Option<()> {
 
 /// Follows the mouse, and tells when it stops heading for a submenu: the item
 /// it was crossing is hovered at once then, without waiting.
-pub(super) fn handle_mousemove(event: &Event) -> Option<()> {
+pub(super) fn handle_mouse_move(event: &Event) -> Option<()> {
     if !any_open() {
         // Where the mouse was before a menu opened tells nothing of its way in it
         TRAIL.set(None);
