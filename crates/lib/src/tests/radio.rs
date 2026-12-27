@@ -58,7 +58,7 @@ fn radio_appearance() {
 
 #[test]
 fn default_group() {
-    let group_markup = r#"<fieldset class="radio-group vertical" role="radiogroup" aria-orientation="vertical"><div class="radio-group-items"></div></fieldset>"#;
+    let group_markup = r#"<fieldset class="radio-group form-control vertical" role="radiogroup" aria-orientation="vertical"><div class="radio-group-items"></div></fieldset>"#;
 
     let group = RadioGroup::builder();
     assert_eq!(group.render().as_inner(), group_markup);
@@ -72,8 +72,7 @@ fn default_group() {
 
 #[test]
 fn bare_group() {
-    let group_markup =
-        r#"<fieldset class="radio-group vertical" role="radiogroup" aria-orientation="vertical"></fieldset>"#;
+    let group_markup = r#"<fieldset class="radio-group form-control vertical" role="radiogroup" aria-orientation="vertical"></fieldset>"#;
 
     let group = RadioGroup::builder().bare(true);
     assert_eq!(group.render().as_inner(), group_markup);
@@ -81,7 +80,7 @@ fn bare_group() {
     let group = rsx! { <RadioGroup bare=true /> };
     assert_eq!(group.render().as_inner(), group_markup);
 
-    let group_markup = r#"<fieldset class="radio-group vertical" role="radiogroup" aria-orientation="vertical"><div class="radio-group-items"><label class="radio"><input class="control" type="radio"><span class="radio-indicator"></span><span class="label"></span></label></div></fieldset>"#;
+    let group_markup = r#"<fieldset class="radio-group form-control vertical" role="radiogroup" aria-orientation="vertical"><div class="radio-group-items"><label class="radio"><input class="control" type="radio"><span class="radio-indicator"></span><span class="label"></span></label></div></fieldset>"#;
 
     let group = rsx! { <RadioGroup bare=true><div class="radio-group-items"><Radio/></div></RadioGroup> };
     assert_eq!(group.render().as_inner(), group_markup);
@@ -89,7 +88,7 @@ fn bare_group() {
 
 #[test]
 fn group_label_hint_and_states() {
-    let group_markup = r#"<fieldset class="radio-group horizontal required size-small" role="radiogroup" aria-orientation="horizontal" disabled="true"><legend class="label">Color scheme</legend><div class="radio-group-items"></div><small class="hint">Choose one</small></fieldset>"#;
+    let group_markup = r#"<fieldset class="radio-group form-control horizontal required size-small" role="radiogroup" aria-orientation="horizontal" disabled="true"><legend class="label">Color scheme</legend><div class="radio-group-items"></div><small class="hint">Choose one</small></fieldset>"#;
 
     let group = RadioGroup::builder()
         .orientation(Horizontal)
@@ -115,7 +114,7 @@ fn group_label_hint_and_states() {
 
 #[test]
 fn group_radios() {
-    let group_markup = r#"<fieldset class="radio-group vertical" role="radiogroup" aria-orientation="vertical"><legend class="label">Color scheme</legend><div class="radio-group-items"><label class="radio"><input class="control" type="radio" name="scheme" value="light"><span class="radio-indicator"></span><span class="label">Light</span></label><label class="radio"><input class="control" type="radio" name="scheme" value="dark" checked="true"><span class="radio-indicator"></span><span class="label">Dark</span></label></div></fieldset>"#;
+    let group_markup = r#"<fieldset class="radio-group form-control vertical" role="radiogroup" aria-orientation="vertical"><legend class="label">Color scheme</legend><div class="radio-group-items"><label class="radio"><input class="control" type="radio" name="scheme" value="light"><span class="radio-indicator"></span><span class="label">Light</span></label><label class="radio"><input class="control" type="radio" name="scheme" value="dark" checked="true"><span class="radio-indicator"></span><span class="label">Dark</span></label></div></fieldset>"#;
 
     let radios = Lazy::dangerously_create(|buffer| {
         let light = rsx!("Light");

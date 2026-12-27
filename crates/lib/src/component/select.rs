@@ -10,8 +10,8 @@ use wingy_hypertext_macros::{Props, const_str};
 use crate::appearance::Appearance;
 use crate::attributes::{CommonAttributeGetters, CommonAttributeSetters, CommonAttrs};
 use crate::class::{
-    CHECK, CLEAR_BUTTON, COMBOBOX, DISABLED, DISPLAY_INPUT, EXPAND_ICON, HINT, LABEL, LISTBOX, MULTIPLE, OPTION,
-    OPTION_LABEL, PILL, REQUIRED, SELECT, SELECT_POPUP, SELECTED, TAGS, UNSTYLED_BUTTON, VALUE_INPUT,
+    CHECK, CLEAR_BUTTON, COMBOBOX, DISABLED, DISPLAY_INPUT, EXPAND_ICON, FORM_CONTROL, HINT, LABEL, LISTBOX, MULTIPLE,
+    OPTION, OPTION_LABEL, PILL, REQUIRED, SELECT, SELECT_POPUP, SELECTED, TAGS, UNSTYLED_BUTTON, VALUE_INPUT,
 };
 use crate::convert;
 use crate::helper::popup::{self, Popup, PopupBody, PopupPlacement};
@@ -89,6 +89,7 @@ impl<'a> Renderable for Select<'a> {
         let id = self.not_empty_id();
         let class_line = self.class_line_with(&[
             Self::CLASS,
+            FORM_CONTROL,
             if self.pill { PILL } else { "" },
             if self.required { REQUIRED } else { "" },
             if self.multiple { MULTIPLE } else { "" },

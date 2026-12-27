@@ -8,7 +8,7 @@ use crate::component::textarea::{Textarea, TextareaParamBuilder};
 
 #[test]
 fn default() {
-    let textarea_markup = r#"<div class="textarea outlined resize-vertical"><div class="textarea-field"><textarea class="control" rows="4"></textarea></div></div>"#;
+    let textarea_markup = r#"<div class="textarea form-control outlined resize-vertical"><div class="textarea-field"><textarea class="control" rows="4"></textarea></div></div>"#;
 
     let textarea = Textarea::builder();
     assert_eq!(textarea.render().as_inner(), textarea_markup);
@@ -20,7 +20,7 @@ fn default() {
 /// Unlike an `<input>`, a textarea carries its value as content.
 #[test]
 fn value_is_the_content() {
-    let textarea_markup = r#"<div class="textarea outlined resize-vertical"><div class="textarea-field"><textarea class="control" name="comment" rows="4">Hello</textarea></div></div>"#;
+    let textarea_markup = r#"<div class="textarea form-control outlined resize-vertical"><div class="textarea-field"><textarea class="control" name="comment" rows="4">Hello</textarea></div></div>"#;
 
     let textarea = Textarea::builder().name("comment").value("Hello");
     assert_eq!(textarea.render().as_inner(), textarea_markup);
@@ -50,7 +50,7 @@ fn states_and_appearance() {
         .render();
     let markup = textarea.as_inner();
 
-    assert!(markup.starts_with(r#"<div class="textarea required filled resize-auto size-small">"#));
+    assert!(markup.starts_with(r#"<div class="textarea form-control required filled resize-auto size-small">"#));
     assert!(markup.contains(r#"rows="6" placeholder="Tell us what you think" minlength="5" maxlength="20""#));
     assert!(markup.contains(r#"disabled="true" readonly="true" required="true""#));
 }

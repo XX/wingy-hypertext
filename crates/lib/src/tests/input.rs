@@ -9,8 +9,7 @@ use crate::component::input::{Input, TextField};
 
 #[test]
 fn default() {
-    let input_markup =
-        r#"<div class="input accent"><div class="text-field"><input class="control" type="text"></div></div>"#;
+    let input_markup = r#"<div class="input form-control accent"><div class="text-field"><input class="control" type="text"></div></div>"#;
 
     let input = Input::builder();
     assert_eq!(input.render().as_inner(), input_markup);
@@ -21,8 +20,7 @@ fn default() {
 
 #[test]
 fn input_type() {
-    let input_markup =
-        r#"<div class="input accent"><div class="text-field"><input class="control" type="email"></div></div>"#;
+    let input_markup = r#"<div class="input form-control accent"><div class="text-field"><input class="control" type="email"></div></div>"#;
 
     let input = Input::builder().input_type(Email);
     assert_eq!(input.render().as_inner(), input_markup);
@@ -33,7 +31,7 @@ fn input_type() {
 
 #[test]
 fn shorthand_label_and_hint() {
-    let input_markup = r#"<div class="input accent"><label class="label">Name</label><div class="text-field"><input class="control" type="text" placeholder="Enter your name"></div><small class="hint">What should we call you?</small></div>"#;
+    let input_markup = r#"<div class="input form-control accent"><label class="label">Name</label><div class="text-field"><input class="control" type="text" placeholder="Enter your name"></div><small class="hint">What should we call you?</small></div>"#;
 
     let input = Input::builder()
         .label("Name")
@@ -44,7 +42,7 @@ fn shorthand_label_and_hint() {
 
 #[test]
 fn states() {
-    let input_markup = r#"<div class="input required outlined"><div class="text-field"><input class="control" type="text" disabled="true" readonly="true" required="true"></div></div>"#;
+    let input_markup = r#"<div class="input form-control required outlined"><div class="text-field"><input class="control" type="text" disabled="true" readonly="true" required="true"></div></div>"#;
 
     let input = Input::builder()
         .appearance(Outlined)
@@ -56,7 +54,7 @@ fn states() {
 
 #[test]
 fn additional_attributes() {
-    let input_markup = r#"<div id="email" class="input accent test" style="color: red"><div class="text-field"><input class="control" type="email" name="email" value="a@b.c"></div></div>"#;
+    let input_markup = r#"<div id="email" class="input form-control accent test" style="color: red"><div class="text-field"><input class="control" type="email" name="email" value="a@b.c"></div></div>"#;
 
     let input = Input::builder()
         .input_type(Email)
@@ -70,7 +68,7 @@ fn additional_attributes() {
 
 #[test]
 fn composite_children() {
-    let input_markup = r#"<div class="input accent"><label class="label"><div class="custom">Input label</div></label><div class="text-field"><input class="control" type="text" placeholder="Enter your name"></div><small class="hint">Input hint</small></div>"#;
+    let input_markup = r#"<div class="input form-control accent"><label class="label"><div class="custom">Input label</div></label><div class="text-field"><input class="control" type="text" placeholder="Enter your name"></div><small class="hint">Input hint</small></div>"#;
 
     let input = rsx! {
         <Input hint="Input hint">
@@ -83,7 +81,7 @@ fn composite_children() {
 
 #[test]
 fn double_text_field() {
-    let input_markup = r#"<div class="input accent"><div class="text-field"><input class="control" type="text" placeholder="first"></div><div class="text-field"><input class="control" type="text" placeholder="second"></div></div>"#;
+    let input_markup = r#"<div class="input form-control accent"><div class="text-field"><input class="control" type="text" placeholder="first"></div><div class="text-field"><input class="control" type="text" placeholder="second"></div></div>"#;
 
     let input = rsx! {
         <Input placeholder="first">

@@ -7,7 +7,7 @@ use crate::orientation::Orientation::*;
 
 #[test]
 fn default_radio_group() {
-    let markup = r#"<fieldset class="radio-group horizontal color-scheme-radio-group" role="radiogroup" aria-orientation="horizontal" aria-label="Color scheme"><div class="radio-group-items"><label class="radio radio-button"><input class="control" type="radio" value="light"><span class="radio-indicator"></span><span class="label">Light</span></label><label class="radio radio-button"><input class="control" type="radio" value="dark"><span class="radio-indicator"></span><span class="label">Dark</span></label><label class="radio radio-button"><input class="control" type="radio" value="auto"><span class="radio-indicator"></span><span class="label">System</span></label></div></fieldset>"#;
+    let markup = r#"<fieldset class="radio-group form-control horizontal color-scheme-radio-group" role="radiogroup" aria-orientation="horizontal" aria-label="Color scheme"><div class="radio-group-items"><label class="radio radio-button"><input class="control" type="radio" value="light"><span class="radio-indicator"></span><span class="label">Light</span></label><label class="radio radio-button"><input class="control" type="radio" value="dark"><span class="radio-indicator"></span><span class="label">Dark</span></label><label class="radio radio-button"><input class="control" type="radio" value="auto"><span class="radio-indicator"></span><span class="label">System</span></label></div></fieldset>"#;
 
     assert_eq!(ColorSchemeRadioGroup::builder().render().as_inner(), markup);
     assert_eq!(rsx! { <ColorSchemeRadioGroup/> }.render().as_inner(), markup);
@@ -15,7 +15,7 @@ fn default_radio_group() {
 
 #[test]
 fn radio_group_props() {
-    let markup = r#"<fieldset id="scheme" class="radio-group vertical size-small color-scheme-radio-group" role="radiogroup" aria-orientation="vertical"><legend class="label">Тема</legend><div class="radio-group-items"><label class="radio radio-button"><input class="control" type="radio" name="theme" value="light"><span class="radio-indicator"></span><span class="label">Светлая</span></label><label class="radio radio-button"><input class="control" type="radio" name="theme" value="dark"><span class="radio-indicator"></span><span class="label">Тёмная</span></label><label class="radio radio-button"><input class="control" type="radio" name="theme" value="auto"><span class="radio-indicator"></span><span class="label">Системная</span></label></div><small class="hint">Вид интерфейса</small></fieldset>"#;
+    let markup = r#"<fieldset id="scheme" class="radio-group form-control vertical size-small color-scheme-radio-group" role="radiogroup" aria-orientation="vertical"><legend class="label">Тема</legend><div class="radio-group-items"><label class="radio radio-button"><input class="control" type="radio" name="theme" value="light"><span class="radio-indicator"></span><span class="label">Светлая</span></label><label class="radio radio-button"><input class="control" type="radio" name="theme" value="dark"><span class="radio-indicator"></span><span class="label">Тёмная</span></label><label class="radio radio-button"><input class="control" type="radio" name="theme" value="auto"><span class="radio-indicator"></span><span class="label">Системная</span></label></div><small class="hint">Вид интерфейса</small></fieldset>"#;
 
     let group = rsx! {
         <ColorSchemeRadioGroup

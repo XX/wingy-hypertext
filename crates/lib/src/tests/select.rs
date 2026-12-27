@@ -32,7 +32,7 @@ fn option_markup(value: &str, classes: &str, extra: &str, label: &str) -> String
 #[test]
 fn default() {
     let select_markup = format!(
-        r#"<div class="select accent">{}</div>"#,
+        r#"<div class="select form-control accent">{}</div>"#,
         select_popup(&combobox(None, None), "false", ""),
     );
 
@@ -57,7 +57,7 @@ fn options() {
     ]
     .join("");
     let select_markup = format!(
-        r#"<div class="select accent">{}</div>"#,
+        r#"<div class="select form-control accent">{}</div>"#,
         select_popup(&combobox(None, None), "false", &options)
     );
 
@@ -74,7 +74,7 @@ fn options() {
 #[test]
 fn shorthand_label_and_hint() {
     let select_markup = format!(
-        r#"<div class="select accent"><label class="label">Pet</label>{}<small class="hint">Choose a pet</small></div>"#,
+        r#"<div class="select form-control accent"><label class="label">Pet</label>{}<small class="hint">Choose a pet</small></div>"#,
         select_popup(&combobox(Some("Select a pet"), Some("pet")), "false", "")
     );
 
@@ -93,7 +93,7 @@ fn states() {
         fontawesome_ext::regular::ChevronDown.render().into_inner(),
     );
     let select_markup = format!(
-        r#"<div class="select required multiple disabled outlined">{}</div>"#,
+        r#"<div class="select form-control required multiple disabled outlined">{}</div>"#,
         select_popup(&combobox_markup, "true", "")
     );
 
@@ -150,7 +150,7 @@ fn option_explicit_label() {
 #[test]
 fn additional_attributes() {
     let select_markup = format!(
-        r#"<div id="pet" class="select pill accent test" style="color: red">{}</div>"#,
+        r#"<div id="pet" class="select form-control pill accent test" style="color: red">{}</div>"#,
         select_popup(&combobox(None, Some("pet")), "false", "")
     );
 

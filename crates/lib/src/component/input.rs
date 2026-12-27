@@ -8,7 +8,7 @@ use wingy_hypertext_macros::{Props, const_str};
 
 use crate::appearance::Appearance;
 use crate::attributes::{CommonAttributeGetters, CommonAttrs};
-use crate::class::{CONTROL, HINT, INPUT, LABEL, PILL, REQUIRED, TEXT_FIELD};
+use crate::class::{CONTROL, FORM_CONTROL, HINT, INPUT, LABEL, PILL, REQUIRED, TEXT_FIELD};
 
 /// The type of data the input collects. Mirrors a subset of the native `<input>` `type` attribute.
 #[derive(Copy, Clone, Debug, Default, IntoStaticStr, AsRefStr, PartialEq, Eq)]
@@ -99,6 +99,7 @@ impl<'a> Renderable for Input<'a> {
         let id = self.not_empty_id();
         let class_line = self.class_line_with(&[
             Self::CLASS,
+            FORM_CONTROL,
             if self.pill { PILL } else { "" },
             if self.required { REQUIRED } else { "" },
             self.appearance.into_str(),

@@ -6,7 +6,7 @@ use hypertext::{Buffer, Renderable, rsx};
 use wingy_hypertext_macros::{Props, const_str};
 
 use crate::attributes::{CommonAttributeGetters, CommonAttrs};
-use crate::class::{HINT, LABEL, RADIO_GROUP, RADIO_GROUP_ITEMS, REQUIRED};
+use crate::class::{FORM_CONTROL, HINT, LABEL, RADIO_GROUP, RADIO_GROUP_ITEMS, REQUIRED};
 use crate::orientation::Orientation;
 
 /// A set of [`Radio`](super::radio::Radio)s presented as one control, with a
@@ -75,6 +75,7 @@ impl<'a> Renderable for RadioGroup<'a> {
         let id = self.not_empty_id();
         let class_line = self.class_line_with(&[
             Self::CLASS,
+            FORM_CONTROL,
             self.orientation.into_str(),
             if self.required { REQUIRED } else { "" },
         ]);

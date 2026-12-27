@@ -7,7 +7,7 @@ use crate::orientation::Orientation::*;
 
 #[test]
 fn default() {
-    let slider_markup = r#"<div class="slider horizontal" data-min="0" data-max="100" data-step="1"><div class="slider-control" role="slider" tabindex="0" aria-valuemin="0" aria-valuenow="0" aria-valuetext="0" aria-valuemax="100" aria-orientation="horizontal" aria-disabled="false" aria-readonly="false"><div class="slider-track"><div class="slider-indicator" style="--start: 0%; --end: 0%"></div><span class="slider-thumb" style="--position: 0%"></span></div></div><input type="hidden" value="0"></div>"#;
+    let slider_markup = r#"<div class="slider form-control horizontal" data-min="0" data-max="100" data-step="1"><div class="slider-control" role="slider" tabindex="0" aria-valuemin="0" aria-valuenow="0" aria-valuetext="0" aria-valuemax="100" aria-orientation="horizontal" aria-disabled="false" aria-readonly="false"><div class="slider-track"><div class="slider-indicator" style="--start: 0%; --end: 0%"></div><span class="slider-thumb" style="--position: 0%"></span></div></div><input type="hidden" value="0"></div>"#;
 
     let slider = Slider::builder();
     assert_eq!(slider.render().as_inner(), slider_markup);
@@ -19,7 +19,7 @@ fn default() {
 /// The positions of the thumb and of the filled part are rendered server-side.
 #[test]
 fn positions() {
-    let slider_markup = r#"<div class="slider horizontal" data-min="0" data-max="100" data-step="5"><div class="slider-control" role="slider" tabindex="0" aria-valuemin="0" aria-valuenow="25" aria-valuetext="25" aria-valuemax="100" aria-orientation="horizontal" aria-disabled="false" aria-readonly="false"><div class="slider-track"><div class="slider-indicator" style="--start: 0%; --end: 25%"></div><span class="slider-thumb" style="--position: 25%"></span></div></div><input type="hidden" name="volume" value="25"></div>"#;
+    let slider_markup = r#"<div class="slider form-control horizontal" data-min="0" data-max="100" data-step="5"><div class="slider-control" role="slider" tabindex="0" aria-valuemin="0" aria-valuenow="25" aria-valuetext="25" aria-valuemax="100" aria-orientation="horizontal" aria-disabled="false" aria-readonly="false"><div class="slider-track"><div class="slider-indicator" style="--start: 0%; --end: 25%"></div><span class="slider-thumb" style="--position: 25%"></span></div></div><input type="hidden" name="volume" value="25"></div>"#;
 
     let slider = Slider::builder().value(25.0).step(5.0).name("volume");
     assert_eq!(slider.render().as_inner(), slider_markup);
@@ -43,7 +43,7 @@ fn indicator_offset() {
 
 #[test]
 fn label_hint_and_states() {
-    let slider_markup = r#"<div id="volume" class="slider vertical disabled size-small" data-min="0" data-max="100" data-step="1" data-readonly=""><label class="label">Volume</label><div class="slider-control" role="slider" tabindex="-1" aria-valuemin="0" aria-valuenow="0" aria-valuetext="0" aria-valuemax="100" aria-describedby="volume-hint" aria-label="Volume" aria-orientation="vertical" aria-disabled="true" aria-readonly="true"><div class="slider-track"><div class="slider-indicator" style="--start: 0%; --end: 0%"></div><span id="volume-thumb" class="slider-thumb" style="--position: 0%"></span></div></div><input type="hidden" value="0"><small id="volume-hint" class="hint">Louder to the right</small></div>"#;
+    let slider_markup = r#"<div id="volume" class="slider form-control vertical disabled size-small" data-min="0" data-max="100" data-step="1" data-readonly=""><label class="label">Volume</label><div class="slider-control" role="slider" tabindex="-1" aria-valuemin="0" aria-valuenow="0" aria-valuetext="0" aria-valuemax="100" aria-describedby="volume-hint" aria-label="Volume" aria-orientation="vertical" aria-disabled="true" aria-readonly="true"><div class="slider-track"><div class="slider-indicator" style="--start: 0%; --end: 0%"></div><span id="volume-thumb" class="slider-thumb" style="--position: 0%"></span></div></div><input type="hidden" value="0"><small id="volume-hint" class="hint">Louder to the right</small></div>"#;
 
     let slider = Slider::builder()
         .id("volume")

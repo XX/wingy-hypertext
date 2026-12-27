@@ -11,8 +11,8 @@ use crate::attributes::{CommonAttributeGetters, CommonAttrs};
 use crate::class::{
     BLANK, CONTROL, DISABLED, FILE_INPUT, FILE_INPUT_DROPZONE, FILE_INPUT_DROPZONE_ICON, FILE_INPUT_DROPZONE_TEXT,
     FILE_INPUT_FILE, FILE_INPUT_FILE_DETAILS, FILE_INPUT_FILE_ICON, FILE_INPUT_FILE_NAME, FILE_INPUT_FILE_REMOVE,
-    FILE_INPUT_FILE_SIZE, FILE_INPUT_FILE_THUMBNAIL, FILE_INPUT_LIST, HINT, ICON, LABEL, MULTIPLE, REQUIRED,
-    UNSTYLED_BUTTON,
+    FILE_INPUT_FILE_SIZE, FILE_INPUT_FILE_THUMBNAIL, FILE_INPUT_LIST, FORM_CONTROL, HINT, ICON, LABEL, MULTIPLE,
+    REQUIRED, UNSTYLED_BUTTON,
 };
 
 /// Which camera or microphone a mobile device captures the media with. Mirrors
@@ -92,6 +92,7 @@ impl<'a> Renderable for FileInput<'a> {
         let id = self.not_empty_id();
         let class_line = self.class_line_with(&[
             Self::CLASS,
+            FORM_CONTROL,
             if self.required { REQUIRED } else { "" },
             if self.disabled { DISABLED } else { "" },
             if self.multiple { MULTIPLE } else { "" },

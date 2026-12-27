@@ -6,7 +6,7 @@ use hypertext::{Buffer, Renderable, rsx};
 use wingy_hypertext_macros::{Props, const_str};
 
 use crate::attributes::{CommonAttributeGetters, CommonAttrs};
-use crate::class::{CHECKBOX_GROUP, CHECKBOX_GROUP_ITEMS, HINT, LABEL, REQUIRED};
+use crate::class::{CHECKBOX_GROUP, CHECKBOX_GROUP_ITEMS, FORM_CONTROL, HINT, LABEL, REQUIRED};
 use crate::orientation::Orientation;
 
 /// A set of [`Checkbox`](super::checkbox::Checkbox)es presented as one control,
@@ -77,6 +77,7 @@ impl<'a> Renderable for CheckboxGroup<'a> {
         let id = self.not_empty_id();
         let class_line = self.class_line_with(&[
             Self::CLASS,
+            FORM_CONTROL,
             self.orientation.into_str(),
             if self.required { REQUIRED } else { "" },
         ]);

@@ -8,8 +8,8 @@ use wingy_hypertext_macros::{Props, const_str};
 
 use crate::attributes::{CommonAttributeGetters, CommonAttrs};
 use crate::class::{
-    DISABLED, HINT, LABEL, SLIDER, SLIDER_CONTROL, SLIDER_INDICATOR, SLIDER_MARKER, SLIDER_MARKERS, SLIDER_REFERENCES,
-    SLIDER_THUMB, SLIDER_THUMB_MAX, SLIDER_THUMB_MIN, SLIDER_TRACK,
+    DISABLED, FORM_CONTROL, HINT, LABEL, SLIDER, SLIDER_CONTROL, SLIDER_INDICATOR, SLIDER_MARKER, SLIDER_MARKERS,
+    SLIDER_REFERENCES, SLIDER_THUMB, SLIDER_THUMB_MAX, SLIDER_THUMB_MIN, SLIDER_TRACK,
 };
 use crate::component::tooltip::{Tooltip, TooltipTrigger, TooltipTriggers};
 use crate::convert::{bool_to_str, number_to_string, percentage};
@@ -179,6 +179,7 @@ impl<'a> Renderable for Slider<'a> {
         let id = self.not_empty_id();
         let class_line = self.class_line_with(&[
             Self::CLASS,
+            FORM_CONTROL,
             self.orientation.into_str(),
             if self.disabled { DISABLED } else { "" },
         ]);

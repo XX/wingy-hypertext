@@ -8,8 +8,8 @@ use wingy_hypertext_macros::{Props, const_str};
 use crate::appearance::Appearance;
 use crate::attributes::{CommonAttributeGetters, CommonAttrs};
 use crate::class::{
-    CONTROL, HINT, LABEL, REQUIRED, RESIZE_AUTO, RESIZE_BOTH, RESIZE_HORIZONTAL, RESIZE_NONE, RESIZE_VERTICAL,
-    TEXTAREA, TEXTAREA_COUNT, TEXTAREA_FIELD, TEXTAREA_FOOTER,
+    CONTROL, FORM_CONTROL, HINT, LABEL, REQUIRED, RESIZE_AUTO, RESIZE_BOTH, RESIZE_HORIZONTAL, RESIZE_NONE,
+    RESIZE_VERTICAL, TEXTAREA, TEXTAREA_COUNT, TEXTAREA_FIELD, TEXTAREA_FOOTER,
 };
 use crate::convert::utf16_len;
 
@@ -395,6 +395,7 @@ impl<'a> Renderable for Textarea<'a> {
         let id = self.not_empty_id();
         let class_line = self.class_line_with(&[
             Self::CLASS,
+            FORM_CONTROL,
             if self.param.required { REQUIRED } else { "" },
             self.appearance.into_str(),
             self.resize.as_class(),

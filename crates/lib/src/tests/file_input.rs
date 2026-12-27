@@ -12,7 +12,7 @@ use crate::convert::format_bytes;
 fn default() {
     let file_input_markup = format!(
         r#"
-            <div class="file-input blank">
+            <div class="file-input form-control blank">
                 <label class="file-input-dropzone">
                     <input class="control" type="file">
                     <span class="file-input-dropzone-icon icon">{}</span>
@@ -62,7 +62,7 @@ fn control_attributes() {
         .render();
     let markup = file_input.as_inner();
 
-    assert!(markup.starts_with(r#"<div class="file-input required disabled multiple blank size-small">"#));
+    assert!(markup.starts_with(r#"<div class="file-input form-control required disabled multiple blank size-small">"#));
     assert!(markup.contains(concat!(
         r#"<input class="control" type="file" name="photo" accept="image/*" capture="environment" form="profile""#,
         r#" multiple="true" disabled="true" required="true">"#
