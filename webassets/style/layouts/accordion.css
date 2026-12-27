@@ -72,11 +72,8 @@
   font: inherit;
 }
 
-/* The trigger is a structural button: `all: unset` isolates it from the
- * native button styles of `native.css`, layered below these rules. */
+/* The trigger is a structural button (`utils/unstyled_button.css`) */
 .accordion-item-trigger {
-  all: unset;
-  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -86,11 +83,6 @@
   cursor: pointer;
   text-align: start;
   color: var(--wa-color-text-normal);
-  font: inherit;
-
-  &:focus {
-    outline: none;
-  }
 
   &:focus-visible {
     outline: var(--wa-focus-ring);

@@ -175,19 +175,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  /* The native button styles give every button the full form control height;
-   * size this one to its icon instead. */
   width: 2em;
   height: 2em;
-  min-height: 0;
-  padding: 0;
-  font-size: inherit;
   line-height: 1;
   color: var(--wa-color-text-quiet);
-  background: none;
-  border: none;
   border-radius: var(--wa-border-radius-s);
-  cursor: pointer;
   transition:
     background-color var(--wa-transition-fast),
     color var(--wa-transition-fast);
@@ -198,11 +190,6 @@
     color: var(--wa-color-text-normal);
     background-color: var(--wa-color-neutral-fill-quiet);
   }
-}
-
-.file-input-file-remove:focus-visible {
-  outline: var(--wa-focus-ring);
-  outline-offset: var(--wa-focus-ring-offset);
 }
 
 .file-input.disabled .file-input-file-remove {

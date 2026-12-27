@@ -11,7 +11,7 @@ use crate::appearance::Appearance;
 use crate::attributes::{CommonAttributeGetters, CommonAttributeSetters, CommonAttrs};
 use crate::class::{
     CHECK, CLEAR_BUTTON, COMBOBOX, DISABLED, DISPLAY_INPUT, EXPAND_ICON, HINT, LABEL, LISTBOX, MULTIPLE, OPTION,
-    OPTION_LABEL, PILL, REQUIRED, SELECT, SELECT_POPUP, SELECTED, TAGS, VALUE_INPUT,
+    OPTION_LABEL, PILL, REQUIRED, SELECT, SELECT_POPUP, SELECTED, TAGS, UNSTYLED_BUTTON, VALUE_INPUT,
 };
 use crate::convert;
 use crate::helper::popup::{self, Popup, PopupBody, PopupPlacement};
@@ -149,7 +149,7 @@ impl<'a> Renderable for Select<'a> {
                             aria-hidden="true"
                         />
                         @if self.with_clear {
-                            <button class=CLEAR_BUTTON type="button" tabindex="-1" aria-label="Clear entry" hidden>
+                            <button class=(CLEAR_BUTTON, " ", UNSTYLED_BUTTON) type="button" tabindex="-1" aria-label="Clear entry" hidden>
                                 (fontawesome::regular::CircleXmark)
                             </button>
                         }

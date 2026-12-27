@@ -28,7 +28,7 @@ fn default_icon() -> String {
 fn trigger(tag: &str, label: &str, expanded: bool, disabled: bool) -> String {
     let button = format!(
         concat!(
-            r#"<button class="accordion-item-trigger" type="button" aria-expanded="{expanded}" "#,
+            r#"<button class="accordion-item-trigger unstyled-button" type="button" aria-expanded="{expanded}" "#,
             r#"aria-disabled="{disabled}" tabindex="{tabindex}">"#,
             r#"<span class="accordion-item-label">{label}</span>{icon}</button>"#,
         ),
@@ -138,7 +138,7 @@ fn ids() {
     let expected = format!(
         concat!(
             r#"<div id="faq" class="accordion-item">"#,
-            r#"<h3 class="head accordion-item-heading"><button id="faq-trigger" class="accordion-item-trigger" "#,
+            r#"<h3 class="head accordion-item-heading"><button id="faq-trigger" class="accordion-item-trigger unstyled-button" "#,
             r#"type="button" aria-expanded="false" aria-controls="faq-panel" aria-disabled="false" tabindex="0">"#,
             r#"<span class="accordion-item-label">Label</span>{icon}</button></h3>"#,
             r#"<div id="faq-panel" class="accordion-item-panel" role="region" aria-labelledby="faq-trigger" "#,
@@ -156,7 +156,7 @@ fn composed() {
     let expected = format!(
         concat!(
             r#"<div class="accordion-item expanded">"#,
-            r#"<h3 class="head accordion-item-heading"><button class="accordion-item-trigger" type="button" "#,
+            r#"<h3 class="head accordion-item-heading"><button class="accordion-item-trigger unstyled-button" type="button" "#,
             r#"aria-expanded="true" aria-disabled="false" tabindex="0">"#,
             r#"<span class="accordion-item-label"><strong>Tasks</strong></span>{icon}</button></h3>{panel}</div>"#,
         ),
@@ -176,7 +176,7 @@ fn composed() {
 #[test]
 fn custom_icon() {
     let expected = concat!(
-        r#"<h3 class="head accordion-item-heading"><button class="accordion-item-trigger" type="button" "#,
+        r#"<h3 class="head accordion-item-heading"><button class="accordion-item-trigger unstyled-button" type="button" "#,
         r#"aria-expanded="false" aria-disabled="false" tabindex="0">"#,
         r#"<span class="accordion-item-label">Label</span>"#,
         r#"<span class="accordion-item-icon plus" aria-hidden="true"><i></i></span></button></h3>"#,

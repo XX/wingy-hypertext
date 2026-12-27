@@ -36,7 +36,7 @@ fn default() {
     let code_example_button_markup = format!(
         r#"
             <div class="code-example-buttons">
-                <button class="code-example-toggle" type="button"> 
+                <button class="code-example-toggle unstyled-button" type="button"> 
                     <span class="icon">{}</span>
                 </button>
             </div>
@@ -66,7 +66,7 @@ fn empty() {
                     <pre></pre>
                 </div>
                 <div class="code-example-buttons">
-                    <button class="code-example-toggle" type="button"> 
+                    <button class="code-example-toggle unstyled-button" type="button"> 
                         <span class="icon">{}</span>
                     </button>
                 </div>
@@ -111,7 +111,7 @@ fn attributes() {
                     </pre>
                 </div>
                 <div class="code-example-buttons toggle" style="color: red">
-                    <button class="code-example-toggle" type="button"> 
+                    <button class="code-example-toggle unstyled-button" type="button"> 
                         <span class="icon">{}</span>
                     </button>
                 </div>
@@ -179,7 +179,7 @@ fn children() {
                 </pre>
             </div>
             <div class="code-example-buttons">
-                <button class="code-example-toggle" type="button">Code 
+                <button class="code-example-toggle unstyled-button" type="button">Code 
                     <span class="icon">{}</span>
                 </button>
             </div>
@@ -247,10 +247,10 @@ fn color_scheme() {
     let code_example_button_markup = format!(
         r#"
             <div class="code-example-buttons">
-                <button class="code-example-toggle" type="button">Code 
+                <button class="code-example-toggle unstyled-button" type="button">Code 
                     <span class="icon">{}</span>
                 </button>
-                <button class="code-example-theme" type="button" title="Toggle color scheme" aria-label="Toggle color scheme">
+                <button class="code-example-theme unstyled-button" type="button" title="Toggle color scheme" aria-label="Toggle color scheme">
                     <span class="icon code-example-theme-light">{}</span>
                     <span class="icon code-example-theme-dark">{}</span>
                 </button>
@@ -277,10 +277,10 @@ fn direction() {
     let code_example_button_markup = format!(
         r#"
             <div class="code-example-buttons">
-                <button class="code-example-toggle" type="button">Code 
+                <button class="code-example-toggle unstyled-button" type="button">Code 
                     <span class="icon">{}</span>
                 </button>
-                <button class="code-example-dir" type="button" title="Toggle text direction" aria-label="Toggle text direction">
+                <button class="code-example-dir unstyled-button" type="button" title="Toggle text direction" aria-label="Toggle text direction">
                     <span class="icon code-example-dir-ltr">{}</span>
                     <span class="icon code-example-dir-rtl">{}</span>
                 </button>

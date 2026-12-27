@@ -6,7 +6,7 @@ use wingy_hypertext_macros::{Props, const_str};
 
 use crate::appearance::Appearance;
 use crate::attributes::{CommonAttributeGetters, CommonAttrs};
-use crate::class::{PILL, TAG, TAG_CONTENT, TAG_REMOVE};
+use crate::class::{PILL, TAG, TAG_CONTENT, TAG_REMOVE, UNSTYLED_BUTTON};
 use crate::variant::Variant;
 
 /// A compact visual marker: use it for status indicators, filters, or removable
@@ -64,7 +64,7 @@ impl<'a> Renderable for Tag<'a> {
             <span id=[id] class=[&class_line] style=[&style_line] (self.get_attrs())>
                 <span class=TAG_CONTENT>(self.children)</span>
                 @if self.with_remove {
-                    <button class=TAG_REMOVE type="button" tabindex="-1" aria-label="Remove">
+                    <button class=(TAG_REMOVE, " ", UNSTYLED_BUTTON) type="button" tabindex="-1" aria-label="Remove">
                         (fontawesome::solid::Xmark)
                     </button>
                 }

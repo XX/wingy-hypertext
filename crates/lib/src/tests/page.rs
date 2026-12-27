@@ -56,7 +56,7 @@ fn navigation() {
             r#".page [data-toggle-nav]{{display:revert}}"#,
             r#".page .page-menu{{display:none}}.page .page-navigation-toggle{{display:inline-flex}}}}</style>"#,
             r#"<header>"#,
-            r#"<button class="page-navigation-toggle" type="button" data-toggle-nav="""#,
+            r#"<button class="page-navigation-toggle unstyled-button" type="button" data-toggle-nav="""#,
             r#" data-drawer="open page-navigation" aria-label="Open navigation""#,
             r#" aria-controls="page-navigation"><span class="icon">{bars}</span></button></header>"#,
             r#"<dialog id="page-navigation" class="drawer start page-navigation-drawer""#,

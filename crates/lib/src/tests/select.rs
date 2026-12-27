@@ -130,9 +130,9 @@ fn with_clear() {
     let markup = select.render();
     let markup = markup.as_inner();
 
-    assert!(
-        markup.contains(r#"<button class="clear-button" type="button" tabindex="-1" aria-label="Clear entry" hidden>"#)
-    );
+    assert!(markup.contains(
+        r#"<button class="clear-button unstyled-button" type="button" tabindex="-1" aria-label="Clear entry" hidden>"#
+    ));
 }
 
 #[test]

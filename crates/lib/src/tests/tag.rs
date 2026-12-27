@@ -45,7 +45,10 @@ fn with_remove() {
     let markup = markup.as_inner();
 
     assert!(markup.contains(r#"<span class="tag-content">Removable</span>"#));
-    assert!(markup.contains(r#"<button class="tag-remove" type="button" tabindex="-1" aria-label="Remove">"#));
+    assert!(
+        markup
+            .contains(r#"<button class="tag-remove unstyled-button" type="button" tabindex="-1" aria-label="Remove">"#)
+    );
 }
 
 #[test]

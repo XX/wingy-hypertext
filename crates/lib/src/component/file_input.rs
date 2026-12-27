@@ -12,6 +12,7 @@ use crate::class::{
     BLANK, CONTROL, DISABLED, FILE_INPUT, FILE_INPUT_DROPZONE, FILE_INPUT_DROPZONE_ICON, FILE_INPUT_DROPZONE_TEXT,
     FILE_INPUT_FILE, FILE_INPUT_FILE_DETAILS, FILE_INPUT_FILE_ICON, FILE_INPUT_FILE_NAME, FILE_INPUT_FILE_REMOVE,
     FILE_INPUT_FILE_SIZE, FILE_INPUT_FILE_THUMBNAIL, FILE_INPUT_LIST, HINT, ICON, LABEL, MULTIPLE, REQUIRED,
+    UNSTYLED_BUTTON,
 };
 
 /// Which camera or microphone a mobile device captures the media with. Mirrors
@@ -145,7 +146,7 @@ impl<'a> Renderable for FileInput<'a> {
                             <span class=FILE_INPUT_FILE_NAME></span>
                             <span class=FILE_INPUT_FILE_SIZE></span>
                         </span>
-                        <button class=FILE_INPUT_FILE_REMOVE type="button" aria-label="Remove file">
+                        <button class=(FILE_INPUT_FILE_REMOVE, " ", UNSTYLED_BUTTON) type="button" aria-label="Remove file">
                             (fontawesome::solid::Xmark)
                         </button>
                     </div>

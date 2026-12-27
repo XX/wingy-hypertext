@@ -7,7 +7,7 @@ use iconic::fontawesome;
 use wingy_hypertext_macros::{Props, const_str};
 
 use crate::attributes::{CommonAttributeGetters, CommonAttributeSetters, CommonAttrs};
-use crate::class::{ICON, PAGE, PAGE_BODY, PAGE_MENU, PAGE_NAVIGATION_DRAWER, PAGE_NAVIGATION_TOGGLE};
+use crate::class::{ICON, PAGE, PAGE_BODY, PAGE_MENU, PAGE_NAVIGATION_DRAWER, PAGE_NAVIGATION_TOGGLE, UNSTYLED_BUTTON};
 use crate::layout::drawer::{Drawer, DrawerBody, DrawerHeader, DrawerPlacement};
 use crate::{attrs, div_component};
 
@@ -171,7 +171,7 @@ pub struct PageNavigationToggle<'a> {
 impl<'a> Renderable for PageNavigationToggle<'a> {
     fn render_to(&self, buffer: &mut Buffer) {
         let id = self.not_empty_id();
-        let class_line = self.class_line_with(&[Self::CLASS]);
+        let class_line = self.class_line_with(&[Self::CLASS, UNSTYLED_BUTTON]);
         let style_line = self.style_line_with(&[]);
 
         rsx! {

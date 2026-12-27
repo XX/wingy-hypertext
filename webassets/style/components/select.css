@@ -211,22 +211,12 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  /* The native button styles give every button the full form control height,
-   * which would stretch the combobox; size the button to its 1em icon. */
+  /* Sized to its 1em icon: a taller button would stretch the combobox */
   width: 1em;
   height: 1em;
-  font-size: inherit;
   color: var(--wa-color-neutral-on-quiet);
-  border: none;
-  background: none;
-  padding: 0;
   transition: color var(--wa-transition-normal);
-  cursor: pointer;
   margin-inline-start: var(--wa-form-control-padding-inline);
-}
-
-.select .clear-button:focus {
-  outline: none;
 }
 
 @media (hover: hover) {

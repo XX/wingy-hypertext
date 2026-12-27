@@ -28,7 +28,7 @@ fn default() {
                             <span class="file-input-file-name"></span>
                             <span class="file-input-file-size"></span>
                         </span>
-                        <button class="file-input-file-remove" type="button" aria-label="Remove file">{}</button>
+                        <button class="file-input-file-remove unstyled-button" type="button" aria-label="Remove file">{}</button>
                     </div>
                 </template>
             </div>

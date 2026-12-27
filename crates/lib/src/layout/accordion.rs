@@ -11,6 +11,7 @@ use crate::attributes::{CommonAttributeGetters, CommonAttributeSetters, CommonAt
 use crate::class::{
     ACCORDION, ACCORDION_ITEM, ACCORDION_ITEM_CONTENT, ACCORDION_ITEM_DEFAULT_ICON, ACCORDION_ITEM_HEADING,
     ACCORDION_ITEM_ICON, ACCORDION_ITEM_LABEL, ACCORDION_ITEM_PANEL, ACCORDION_ITEM_TRIGGER, DISABLED, EXPANDED,
+    UNSTYLED_BUTTON,
 };
 use crate::component::head::{Head, HeadLevel};
 use crate::icon_placement::ExpandIconPlacement;
@@ -219,7 +220,7 @@ pub struct AccordionItemTrigger<'a> {
 impl<'a> Renderable for AccordionItemTrigger<'a> {
     fn render_to(&self, buffer: &mut Buffer) {
         let id = self.not_empty_id();
-        let class_line = self.class_line_with(&[Self::CLASS]);
+        let class_line = self.class_line_with(&[Self::CLASS, UNSTYLED_BUTTON]);
         let style_line = self.style_line_with(&[]);
 
         let expanded = if self.expanded { "true" } else { "false" };

@@ -36,6 +36,7 @@
 @import url("utils/icon.css");
 @import url("utils/no_transition.css");
 @import url("utils/scroll_lock.css");
+@import url("utils/unstyled_button.css");
 
 html {
   scroll-behavior: smooth;

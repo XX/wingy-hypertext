@@ -11,6 +11,7 @@ use crate::class::{
     CODE_EXAMPLE, CODE_EXAMPLE_BUTTONS, CODE_EXAMPLE_CONTENT, CODE_EXAMPLE_DIR, CODE_EXAMPLE_DIR_LTR,
     CODE_EXAMPLE_DIR_RTL, CODE_EXAMPLE_PREVIEW, CODE_EXAMPLE_RESIZER, CODE_EXAMPLE_SOURCE, CODE_EXAMPLE_THEME,
     CODE_EXAMPLE_THEME_DARK, CODE_EXAMPLE_THEME_LIGHT, CODE_EXAMPLE_TOGGLE, DARK, ICON, NO_ANIMATION, OPEN,
+    UNSTYLED_BUTTON,
 };
 use crate::component::copy_button::CopyButton;
 
@@ -159,7 +160,7 @@ impl<'a> Renderable for CodeExampleButton<'a> {
 
         rsx! {
             <div id=[id] class=[&class_line] style=[&style_line] (self.get_attrs())>
-                <button class=CODE_EXAMPLE_TOGGLE type="button">
+                <button class=(CODE_EXAMPLE_TOGGLE, " ", UNSTYLED_BUTTON) type="button">
                     (self.children)
                     " "
                     <span class=ICON>
@@ -168,7 +169,7 @@ impl<'a> Renderable for CodeExampleButton<'a> {
                 </button>
                 @if self.color_scheme {
                     <button
-                        class=CODE_EXAMPLE_THEME
+                        class=(CODE_EXAMPLE_THEME, " ", UNSTYLED_BUTTON)
                         type="button"
                         title="Toggle color scheme"
                         aria-label="Toggle color scheme"
@@ -183,7 +184,7 @@ impl<'a> Renderable for CodeExampleButton<'a> {
                 }
                 @if self.direction {
                     <button
-                        class=CODE_EXAMPLE_DIR
+                        class=(CODE_EXAMPLE_DIR, " ", UNSTYLED_BUTTON)
                         type="button"
                         title="Toggle text direction"
                         aria-label="Toggle text direction"

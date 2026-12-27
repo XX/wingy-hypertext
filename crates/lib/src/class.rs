@@ -243,6 +243,7 @@ pub const TOOLTIP: &str = "tooltip";
 pub const TOOLTIP_BODY: &str = "tooltip-body";
 pub const TOP: &str = "top";
 pub const TRACK: &str = "track";
+pub const UNSTYLED_BUTTON: &str = "unstyled-button";
 pub const VALUE_INPUT: &str = "value-input";
 pub const VERTICAL: &str = "vertical";
 pub const VISUALLY_HIDDEN: &str = "wa-visually-hidden";
