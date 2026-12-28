@@ -28,6 +28,7 @@ use wingy_hypertext::class::{
 };
 use wingy_hypertext::convert::format_bytes;
 
+use crate::util::announce::announce;
 use crate::util::event;
 
 const FILE_INPUT_SELECTOR: &str = concatcp!('.', FILE_INPUT);
@@ -200,13 +201,19 @@ impl FileInputHandle<HtmlInputElement> {
             return None;
         }
 
+        let added = added_message(&dropped);
         let files = if self.control.multiple() {
             merge(self.files(), dropped)
         } else {
             dropped
         };
 
-        self.set_files(&files)
+        self.set_files(&files)?;
+        // A drop is seen in the list only; the dialog of a pick is the
+        // browser's own, and tells of its files itself
+        announce(&added);
+
+        Some(())
     }
 
     /// The selected files, in the order they are listed.
@@ -266,12 +273,26 @@ impl FileInputHandle<HtmlInputElement> {
             return None;
         }
 
-        files.remove(index);
+        let removed = files.remove(index);
         self.set_files(&files)?;
+        announce(&removed_message(&removed));
 
         // The button is gone with its item; keep the focus in the component
         self.control.focus().ok()
     }
+}
+
+// What a screen reader is told of a change of the list, which is for the eye
+// only.
+fn added_message(files: &[File]) -> String {
+    match files {
+        [file] => format!("{} added", file.name()),
+        files => format!("{} files added", files.len()),
+    }
+}
+
+fn removed_message(file: &File) -> String {
+    format!("{} removed", file.name())
 }
 
 /// Whether a file matches the `accept` attribute of a control: a

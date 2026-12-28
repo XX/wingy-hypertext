@@ -6,6 +6,7 @@ use web_sys::{Element, Event};
 
 use crate::util::action::register_action;
 use crate::util::animate::animate_with_class;
+use crate::util::announce::announce;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Status {
@@ -83,7 +84,14 @@ fn read_value(element: &Element, is_property: bool, is_attribute: bool, field: &
     }
 }
 
+// What a screen reader is told of the outcome: the icon that shows it is for
+// the eye only.
+const COPIED: &str = "Copied";
+const ERROR: &str = "Error";
+
 async fn show_status(target: &Element, status: Status) {
+    announce(if status == Status::Success { COPIED } else { ERROR });
+
     let copy_icon = target.query_selector(".copy-button-copy").ok().flatten();
     let success_icon = target.query_selector(".copy-button-success").ok().flatten();
     let error_icon = target.query_selector(".copy-button-error").ok().flatten();

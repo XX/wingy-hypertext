@@ -1,5 +1,6 @@
 pub mod action;
 pub mod animate;
+pub mod announce;
 pub mod class;
 pub mod collapse;
 pub mod color_scheme;

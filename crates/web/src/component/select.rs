@@ -15,6 +15,7 @@ use wingy_hypertext::component::tag::Tag;
 
 use crate::helper::popup;
 use crate::util::animate::animate_with_class;
+use crate::util::announce::announce;
 pub use crate::util::class::{is_disabled, is_multiple, is_open, is_selected};
 use crate::util::convert::bool_to_str;
 use crate::util::focus::{focus_without_scroll, scroll_into_view_within};
@@ -348,6 +349,9 @@ fn handle_option_click(event: &Event) -> Option<()> {
     Some(())
 }
 
+// What a screen reader is told when the clear button empties the select
+const CLEARED: &str = "Selection cleared";
+
 fn handle_clear_click(event: &Event) -> Option<()> {
     let target = event.target()?.maybe_into_element()?;
     let clear = target.closest(".select .clear-button").ok()??;
@@ -362,6 +366,8 @@ fn handle_clear_click(event: &Event) -> Option<()> {
     }
     selection_changed(&select);
     dispatch_form_events(&select);
+    // The focus stays on the combobox, which says nothing of its value going
+    announce(CLEARED);
     let display = display_input(&select)?;
     focus_without_scroll(&display);
 
@@ -381,13 +387,20 @@ fn handle_tag_remove_click(event: &Event) -> Option<()> {
     }
 
     let value = tag.get_attribute("data-value")?;
+    let mut removed = None;
     for option in options(&select) {
         if option_value(&option) == value {
             set_option_selected(&option, false);
+            removed = Some(option_label(&option));
         }
     }
     selection_changed(&select);
     dispatch_form_events(&select);
+    // The tag is gone from the eye only. An option deselected in the listbox
+    // needs no such word: it holds the focus, and its state is read out.
+    if let Some(label) = removed {
+        announce(&format!("{label} removed"));
+    }
 
     Some(())
 }

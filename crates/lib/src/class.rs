@@ -248,6 +248,7 @@ pub const UNSTYLED_BUTTON: &str = "unstyled-button";
 pub const VALUE_INPUT: &str = "value-input";
 pub const VERTICAL: &str = "vertical";
 pub const VISUALLY_HIDDEN: &str = "wa-visually-hidden";
+pub const VISUALLY_HIDDEN_FORCE: &str = "wa-visually-hidden-force";
 pub const VISUALLY_HIDDEN_HINT: &str = "wa-visually-hidden-hint";
 pub const VISUALLY_HIDDEN_LABEL: &str = "wa-visually-hidden-label";
 pub const WITH_LABEL: &str = "with-label";
