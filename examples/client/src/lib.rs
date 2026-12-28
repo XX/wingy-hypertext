@@ -39,6 +39,7 @@ use wingy_hypertext_web::layout::dialog::{init_dialogs, listen_dialogs};
 use wingy_hypertext_web::layout::divider::init_dividers;
 use wingy_hypertext_web::layout::drawer::{init_drawers, listen_drawers};
 use wingy_hypertext_web::util::event;
+use wingy_hypertext_web::util::form::listen_forms;
 use wingy_hypertext_web::{
     init_code_examples, init_page_element, init_scroll_to_anchor, listen_click_actions, listen_code_examples,
     listen_page, register_copy_action,
@@ -58,6 +59,7 @@ pub fn init() {
     listen_click_actions();
     listen_close_callout();
     listen_dropdowns();
+    listen_forms();
     listen_file_inputs();
     listen_selects();
     listen_ratings();

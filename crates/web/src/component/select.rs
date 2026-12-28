@@ -10,7 +10,7 @@ use wasm_bindgen_futures::spawn_local;
 use wasm_dom as dom;
 use wasm_dom::event::EventListener;
 use wasm_dom::existing::access::{CastToElement, CastToHtmlElement};
-use web_sys::{Element, Event, EventInit, HtmlInputElement, KeyboardEvent};
+use web_sys::{Element, Event, HtmlInputElement, KeyboardEvent};
 use wingy_hypertext::component::tag::Tag;
 
 use crate::helper::popup;
@@ -19,6 +19,7 @@ use crate::util::announce::announce;
 pub use crate::util::class::{is_disabled, is_multiple, is_open, is_selected};
 use crate::util::convert::bool_to_str;
 use crate::util::focus::{focus_without_scroll, scroll_into_view_within};
+use crate::util::form;
 use crate::util::typeahead::{TypeaheadKey, typeahead_buffer, update_typeahead_buffer};
 
 fn display_input(select: &Element) -> Option<HtmlInputElement> {
@@ -199,14 +200,30 @@ pub fn selection_changed(select: &Element) -> Option<()> {
     Some(())
 }
 
-fn dispatch_form_events(select: &Element) {
-    for name in ["input", "change"] {
-        let init = EventInit::new();
-        init.set_bubbles(true);
-        if let Ok(event) = Event::new_with_event_init_dict(name, &init) {
-            select.dispatch_event(&event).ok();
+/// Set on a select whose initial selection has been noted down, and on the
+/// options that were selected then: what a form reset brings the select back
+/// to. The selection itself is the `selected` class, which changes with it.
+const DEFAULTS_NOTED: &str = "data-defaults-noted";
+const DEFAULT_SELECTED: &str = "data-default-selected";
+
+fn note_default_selection(select: &Element) {
+    if select.has_attribute(DEFAULTS_NOTED) {
+        return;
+    }
+    select.set_attribute(DEFAULTS_NOTED, "").ok();
+    for option in options(select) {
+        if is_selected(&option) {
+            option.set_attribute(DEFAULT_SELECTED, "").ok();
         }
     }
+}
+
+/// Brings a select of a reset form back to its initial selection.
+fn reset_select(select: &Element) {
+    for option in options(select) {
+        set_option_selected(&option, option.has_attribute(DEFAULT_SELECTED));
+    }
+    selection_changed(select);
 }
 
 /// Opens or closes the listbox, animating it unless reduced motion is requested
@@ -292,7 +309,7 @@ fn select_option(select: &Element, option: &Element) {
     }
 
     selection_changed(select);
-    dispatch_form_events(select);
+    form::notify_input_change(select);
 
     if !is_multiple(select) {
         toggle_select(select, false);
@@ -365,7 +382,7 @@ fn handle_clear_click(event: &Event) -> Option<()> {
         set_option_selected(&option, false);
     }
     selection_changed(&select);
-    dispatch_form_events(&select);
+    form::notify_input_change(&select);
     // The focus stays on the combobox, which says nothing of its value going
     announce(CLEARED);
     let display = display_input(&select)?;
@@ -395,7 +412,7 @@ fn handle_tag_remove_click(event: &Event) -> Option<()> {
         }
     }
     selection_changed(&select);
-    dispatch_form_events(&select);
+    form::notify_input_change(&select);
     // The tag is gone from the eye only. An option deselected in the listbox
     // needs no such word: it holds the focus, and its state is read out.
     if let Some(label) = removed {
@@ -549,6 +566,7 @@ pub fn init_selects() {
         if let Some(host) = popup_host(&select) {
             popup::set_popup_active(&host, false);
         }
+        note_default_selection(&select);
         selection_changed(&select);
     }
 }
@@ -556,6 +574,8 @@ pub fn init_selects() {
 /// Installs the document-level listeners that drive all selects on the page.
 pub fn listen_selects() {
     let document = dom::existing::document();
+
+    form::on_reset(".select", reset_select);
 
     document.add_steady_event_listener("mousedown", |event| {
         handle_select_mousedown(&event);

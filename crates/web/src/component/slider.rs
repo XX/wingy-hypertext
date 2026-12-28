@@ -20,7 +20,7 @@ use wingy_hypertext::class::{SLIDER_CONTROL, SLIDER_THUMB, SLIDER_THUMB_MAX, SLI
 use crate::component::tooltip;
 use crate::helper::popup;
 use crate::util::direction::is_rtl;
-use crate::util::event;
+use crate::util::{event, form};
 
 /// Which thumb of a range slider a value belongs to.
 #[derive(Copy, Clone, PartialEq, Eq)]
@@ -171,9 +171,20 @@ fn set_tooltips_open(slider: &Element, open: bool) {
 }
 
 /// Writes a value back into the markup and reports it with an `input` event,
-/// the way `wa-slider` does: the thumb position, the filled part of the track,
-/// the exposed value and the one the form submits.
+/// the way `wa-slider` does.
 fn set_value(slider: &Element, thumb: Thumb, value: f64, config: &Config) -> Option<()> {
+    // Only a real change is worth reporting: dragging fires on every pointer move
+    if write_value(slider, thumb, value, config)? {
+        event::dispatch(slider, event::INPUT, true).ok();
+    }
+
+    Some(())
+}
+
+/// Writes a value back into the markup: the thumb position, the filled part of
+/// the track, the exposed value and the one the form submits. Tells whether
+/// the value has changed.
+fn write_value(slider: &Element, thumb: Thumb, value: f64, config: &Config) -> Option<bool> {
     let value = clamp_to_step(value, config);
 
     // The thumbs of a range slider never cross each other
@@ -197,7 +208,7 @@ fn set_value(slider: &Element, thumb: Thumb, value: f64, config: &Config) -> Opt
     }
 
     if let Some(input) = hidden_input(slider, thumb) {
-        input.set_value(&text);
+        form::set_hidden_value(&input, &text);
     }
 
     if let Some(tooltip) = tooltip_of(slider, thumb) {
@@ -213,12 +224,28 @@ fn set_value(slider: &Element, thumb: Thumb, value: f64, config: &Config) -> Opt
 
     update_indicator(slider, config);
 
-    // Only a real change is worth reporting: dragging fires on every pointer move
-    if previous != Some(value) {
-        event::dispatch(slider, event::INPUT, true).ok();
-    }
+    Some(previous != Some(value))
+}
 
-    Some(())
+/// Brings a slider of a reset form back to the values it was rendered with:
+/// its hidden inputs keep them. A reset is not a change made by the user, so
+/// it is not reported.
+fn reset_slider(slider: &Element) {
+    let config = slider_config(slider);
+    // The thumbs of a range can't pass each other, so whichever is in the way
+    // of the other moves first, and the other gets a second go
+    let thumbs: &[Thumb] = if config.range {
+        &[Thumb::Max, Thumb::Min, Thumb::Max]
+    } else {
+        &[Thumb::Single]
+    };
+    for &thumb in thumbs {
+        let value =
+            hidden_input(slider, thumb).and_then(|input| form::default_hidden_value(&input).trim().parse().ok());
+        if let Some(value) = value {
+            write_value(slider, thumb, value, &config);
+        }
+    }
 }
 
 /// Redraws the filled part of the track from the current values.
@@ -473,6 +500,8 @@ pub fn init_sliders() {
 /// Installs the document-level listeners that drive all sliders on the page.
 pub fn listen_sliders() {
     let document = dom::existing::document();
+
+    form::on_reset(".slider", reset_slider);
 
     document.add_steady_event_listener("pointerdown", |event| {
         handle_pointer_down(&event);

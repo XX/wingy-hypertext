@@ -8,6 +8,7 @@ pub mod convert;
 pub mod direction;
 pub mod event;
 pub mod focus;
+pub mod form;
 pub mod generation;
 pub mod id;
 pub mod modal;

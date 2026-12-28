@@ -20,7 +20,7 @@ use wasm_dom::event::EventListener;
 use wasm_dom::existing::access::CastToElement;
 use web_sys::{
     AddEventListenerOptions, DataTransfer, DragEvent, Element, Event, File, FileSystemDirectoryEntry, FileSystemEntry,
-    FileSystemFileEntry, HtmlFormElement, HtmlInputElement, HtmlTemplateElement, Node, Url,
+    FileSystemFileEntry, HtmlInputElement, HtmlTemplateElement, Node, Url,
 };
 use wingy_hypertext::class::{
     BLANK, CONTROL, DRAGGING, FILE_INPUT, FILE_INPUT_DROPZONE, FILE_INPUT_FILE, FILE_INPUT_FILE_IMAGE,
@@ -29,7 +29,7 @@ use wingy_hypertext::class::{
 use wingy_hypertext::convert::format_bytes;
 
 use crate::util::announce::announce;
-use crate::util::event;
+use crate::util::{event, form};
 
 const FILE_INPUT_SELECTOR: &str = concatcp!('.', FILE_INPUT);
 
@@ -503,9 +503,7 @@ pub fn listen_file_inputs() {
     document.add_steady_event_listener("click", |event| {
         handle_remove(&event);
     });
-    document.add_steady_event_listener("reset", |event| {
-        handle_reset(&event);
-    });
+    form::on_reset(FILE_INPUT_SELECTOR, reset_file_input);
     for event_type in ["dragenter", "dragover"] {
         document.add_steady_event_listener(event_type, |event| {
             handle_drag_over(&event);
@@ -535,27 +533,11 @@ pub fn handle_remove(event: &Event) -> Option<()> {
         .remove(&item)
 }
 
-/// A form reset empties the native control. It happens after the event is
-/// dispatched (and not at all if a listener cancels it), so the file inputs of
-/// the form follow their controls a moment later.
-pub fn handle_reset(event: &Event) -> Option<()> {
-    let form = event.target()?.dyn_into::<HtmlFormElement>().ok()?;
-
-    dom::set_timeout(
-        move || {
-            for file_input in dom::existing::select_all_elements(FILE_INPUT_SELECTOR) {
-                let handle = FileInputHandle::from_element(file_input);
-                if let Some(handle) = handle.into_with_control()
-                    && handle.control.form().as_ref() == Some(&form)
-                {
-                    handle.apply(&handle.control_files());
-                }
-            }
-        },
-        0,
-    )
-    .ok()
-    .map(drop)
+/// A form reset empties the native control: the file input follows it.
+fn reset_file_input(file_input: &Element) {
+    if let Some(handle) = FileInputHandle::from_element(file_input.clone()).into_with_control() {
+        handle.apply(&handle.control_files());
+    }
 }
 
 pub fn handle_drag_over(event: &Event) -> Option<()> {

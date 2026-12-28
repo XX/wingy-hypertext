@@ -20,7 +20,7 @@ use wingy_hypertext::class::{
 
 use crate::util::convert::{format_float, parse_number_attr};
 use crate::util::direction::is_rtl;
-use crate::util::event;
+use crate::util::{event, form};
 
 const RATING_SELECTOR: &str = concatcp!('.', RATING);
 
@@ -310,26 +310,14 @@ fn handle_keydown(event: &Event) -> Option<()> {
 // Form reset
 //
 
-/// Brings the ratings of a reset form back to their initial values. The reset
-/// itself restores the hidden inputs to the values they were rendered with, so
-/// the ratings read them back once it is done.
-fn handle_reset(event: &Event) -> Option<()> {
-    let form = event.target()?.maybe_into_element()?;
-
-    dom::set_timeout(
-        move || {
-            for rating in dom::existing::select_all_elements_from(&form, RATING_SELECTOR) {
-                let value = hidden_input(&rating)
-                    .and_then(|input| input.value().trim().parse().ok())
-                    .unwrap_or(0.0);
-                write_value(&rating, value);
-            }
-        },
-        0,
-    )
-    .ok();
-
-    Some(())
+/// Brings a rating of a reset form back to its initial value. The reset
+/// itself restores the hidden input to the value it was rendered with, so the
+/// rating reads it back.
+fn reset_rating(rating: &Element) {
+    let value = hidden_input(rating)
+        .and_then(|input| input.value().trim().parse().ok())
+        .unwrap_or(0.0);
+    write_value(rating, value);
 }
 
 //
@@ -358,7 +346,5 @@ pub fn listen_ratings() {
     document.add_steady_event_listener("keydown", |event| {
         handle_keydown(&event);
     });
-    document.add_steady_event_listener("reset", |event| {
-        handle_reset(&event);
-    });
+    form::on_reset(RATING_SELECTOR, reset_rating);
 }
