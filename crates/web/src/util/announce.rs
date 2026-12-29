@@ -3,6 +3,14 @@
 //! assistive devices through a live region. A port of `live-announcer.ts` of
 //! Web Awesome.
 //!
+//! The components don't announce anything themselves: they report what has
+//! happened with events (`util::event`), and what is said of it is up to the
+//! application — it knows the language and what is worth saying. It listens
+//! to the events and calls [`announce`]. [`listen_announcements`] is that
+//! listener ready-made, in English: an application that has nothing to add
+//! installs it next to the other `listen_*`, and one that speaks for itself
+//! leaves it out, or cancels the events it answers (`preventDefault()`).
+//!
 //! There is one visually hidden region per politeness in `<body>`, created on
 //! the first announcement and found by its attribute afterwards, so a region
 //! that came back with a page restored from the history is used again rather
@@ -10,10 +18,18 @@
 //! said twice is announced twice, and is removed a while later, so stale text
 //! is not read again when the focus comes by.
 
-use js_sys::Date;
+use std::borrow::Cow;
+
+use js_sys::{Array, Date, Reflect};
+use wasm_bindgen::JsCast;
 use wasm_dom as dom;
-use web_sys::Element;
+use wasm_dom::event::EventListener;
+use wasm_dom::existing::access::CastToElement;
+use web_sys::{Element, Event};
 use wingy_hypertext::class::VISUALLY_HIDDEN_FORCE;
+
+use crate::component::select;
+use crate::util::event;
 
 /// Marks a live region, with its politeness as the value.
 const REGION_ATTR: &str = "data-wg-live";
@@ -103,4 +119,127 @@ pub fn announce_with(message: &str, politeness: Politeness) -> Option<()> {
     dom::set_timeout(move || node.remove(), CLEAR_DELAY).ok()?;
 
     Some(())
+}
+
+//
+// The default announcements
+//
+
+pub fn detail_string(event: &Event, name: &str) -> Option<String> {
+    let detail = Reflect::get(event, &"detail".into()).ok()?;
+    Reflect::get(&detail, &name.into()).ok()?.as_string()
+}
+
+/// What the default listener says of an event, in English.
+fn defaultevent_event_message(event: &Event) -> Option<Cow<'static, str>> {
+    let message = match event.type_().as_str() {
+        event::COPY => Cow::Borrowed("Copied"),
+        event::COPY_ERROR => Cow::Borrowed("Error"),
+        event::CLEAR => Cow::Borrowed("Selection cleared"),
+        event::DESELECT => removed_message(&detail_string(event, "label")?).into(),
+        event::REMOVE_FILE => removed_message(&detail_string(event, "name")?).into(),
+        event::ADD_FILES => {
+            let detail = Reflect::get(event, &"detail".into()).ok()?;
+            let names: Array = Reflect::get(&detail, &"names".into()).ok()?.dyn_into().ok()?;
+            let names: Vec<String> = names.iter().filter_map(|name| name.as_string()).collect();
+            added_message(&names)?.into()
+        },
+        _ => return None,
+    };
+
+    Some(message)
+}
+
+/// What a `multiple` select says of its selection.
+fn selection_text(count: usize) -> Cow<'static, str> {
+    match count {
+        0 => Cow::Borrowed(""),
+        1 => Cow::Borrowed("1 option selected"),
+        count => format!("{count} options selected").into(),
+    }
+}
+
+fn removed_message(name: &str) -> String {
+    format!("{name} removed")
+}
+
+fn added_message(names: &[String]) -> Option<String> {
+    match names {
+        [] => None,
+        [name] => Some(format!("{name} added")),
+        names => Some(format!("{} files added", names.len())),
+    }
+}
+
+pub fn describe_selection<'a>(event: &Event, selection_text: impl Fn(usize) -> Cow<'a, str>) -> Option<()> {
+    let select = event.target()?.maybe_into_element()?;
+    let detail = Reflect::get(event, &"detail".into()).ok()?;
+    let count = Reflect::get(&detail, &"count".into()).ok()?.as_f64()?;
+    select::set_display_text(&select, &selection_text(count as _));
+    Some(())
+}
+
+/// Installs the announcements: what the components report is said to screen
+/// readers.
+///
+/// An event that has been canceled is not announced, so an application can
+/// answer some of them itself and leave the rest to this listener. It hears
+/// an event on the document, after the listeners on the elements have: a
+/// listener on the document that cancels has to be installed before this one.
+pub fn listen_announcements_with(
+    event_message: impl Fn(&Event) -> Option<Cow<'static, str>> + Clone + 'static,
+    selection_text: impl Fn(usize) -> Cow<'static, str> + 'static,
+) {
+    let document = dom::existing::document();
+
+    for event_type in [
+        event::COPY,
+        event::COPY_ERROR,
+        event::CLEAR,
+        event::DESELECT,
+        event::ADD_FILES,
+        event::REMOVE_FILE,
+    ] {
+        let event_message = event_message.clone();
+        document.add_steady_event_listener(event_type, move |event| {
+            if !event.default_prevented()
+                && let Some(message) = event_message(&event)
+            {
+                announce(&message);
+            }
+        });
+    }
+
+    // Not an announcement, but a text for screen readers all the same: what a
+    // `multiple` select reads as its value
+    document.add_steady_event_listener(event::SELECTION_CHANGE, move |event| {
+        if !event.default_prevented() {
+            describe_selection(&event, &selection_text);
+        }
+    });
+}
+
+/// Installs the default announcements: what the components report is said to
+/// screen readers in English.
+pub fn listen_announcements() {
+    listen_announcements_with(defaultevent_event_message, selection_text)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{added_message, removed_message, selection_text};
+
+    #[test]
+    fn default_messages() {
+        assert_eq!(removed_message("report.pdf"), "report.pdf removed");
+        assert_eq!(selection_text(0), "");
+        assert_eq!(selection_text(1), "1 option selected");
+        assert_eq!(selection_text(3), "3 options selected");
+        assert_eq!(added_message(&[]), None);
+        assert_eq!(added_message(&["a.txt".to_string()]).as_deref(), Some("a.txt added"));
+        assert_eq!(
+            added_message(&["a.txt".to_string(), "b.txt".to_string()]).as_deref(),
+            Some("2 files added")
+        );
+    }
 }

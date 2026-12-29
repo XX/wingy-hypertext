@@ -1,8 +1,8 @@
 use hypertext::{RenderableExt, rsx};
 
 use crate::component::copy_button::CopyButton;
-use crate::component::file_input::{FileInput, FileInputTexts};
-use crate::component::select::{Select, SelectTexts};
+use crate::component::file_input::FileInput;
+use crate::component::select::Select;
 use crate::component::slider::Slider;
 use crate::component::tag::Tag;
 use crate::layout::code_example::CodeExampleButton;
@@ -65,8 +65,8 @@ fn slider_thumb_names() {
 }
 
 #[test]
-fn client_texts_are_rendered_only_when_set() {
-    // The defaults are known to the client, so nothing is rendered for them
+fn no_text_of_the_client_is_rendered() {
+    // What is said as things change is up to the listeners of the events
     for markup in [
         render(rsx! { <Select multiple=true with_clear=true/> }),
         render(rsx! { <FileInput/> }),
@@ -75,33 +75,9 @@ fn client_texts_are_rendered_only_when_set() {
         assert!(!markup.contains("data-text-"), "{markup}");
     }
 
-    let texts = SelectTexts {
-        clear: Some("Очистить".into()),
-        cleared: Some("Выбор очищен".into()),
-        removed: Some("{} удалён".into()),
-        selected_one: Some("Выбран 1 вариант".into()),
-        selected_many: Some("Выбрано вариантов: {}".into()),
-    };
-    let select = render(rsx! { <Select multiple=true with_clear=true texts=(texts.clone())/> });
+    let select = render(rsx! { <Select with_clear=true clear_label="Очистить"/> });
     assert!(select.contains(r#"aria-label="Очистить""#));
-    assert!(select.contains(r#"data-text-cleared="Выбор очищен""#));
-    assert!(select.contains(r#"data-text-removed="{} удалён""#));
-    assert!(select.contains(r#"data-text-selected-one="Выбран 1 вариант""#));
-    assert!(select.contains(r#"data-text-selected-many="Выбрано вариантов: {}""#));
 
-    let texts = FileInputTexts {
-        remove: Some("Удалить файл".into()),
-        added: Some("{} добавлен".into()),
-        added_many: Some("Добавлено файлов: {}".into()),
-        removed: Some("{} удалён".into()),
-    };
-    let file_input = render(rsx! { <FileInput texts=(texts.clone())/> });
+    let file_input = render(rsx! { <FileInput remove_label="Удалить файл"/> });
     assert!(file_input.contains(r#"aria-label="Удалить файл""#));
-    assert!(file_input.contains(r#"data-text-added="{} добавлен""#));
-    assert!(file_input.contains(r#"data-text-added-many="Добавлено файлов: {}""#));
-    assert!(file_input.contains(r#"data-text-removed="{} удалён""#));
-
-    let copy_button = render(rsx! { <CopyButton copied_text="Скопировано" error_text="Ошибка"/> });
-    assert!(copy_button.contains(r#"data-text-copied="Скопировано""#));
-    assert!(copy_button.contains(r#"data-text-error="Ошибка""#));
 }

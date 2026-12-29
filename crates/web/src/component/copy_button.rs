@@ -1,14 +1,13 @@
+use js_sys::Object;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 use wasm_dom as dom;
 use wasm_dom::existing::JsObjectAccess;
 use wasm_dom::existing::access::{CastToElement, CastToHtmlElement};
 use web_sys::{Element, Event};
-use wingy_hypertext::text;
 
 use crate::util::action::register_action;
 use crate::util::animate::animate_with_class;
-use crate::util::announce::announce;
-use crate::util::text::text;
+use crate::util::event;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Status {
@@ -20,16 +19,18 @@ impl Status {
     fn is_success(&self) -> bool {
         matches!(self, Self::Success)
     }
+}
 
-    // What a screen reader is told of the outcome: the icon that shows it is
-    // for the eye only
-    fn announce(&self, target: &Element) {
-        announce(&if self.is_success() {
-            text(target, text::COPIED, text::default::COPIED)
-        } else {
-            text(target, text::ERROR, text::default::ERROR)
-        });
-    }
+// Reports the outcome: the icon that shows it is for the eye only
+fn report(target: &Element, copied: Option<&str>) {
+    let detail = Object::new();
+    let event_type = if let Some(value) = copied {
+        detail.set("value", value);
+        event::COPY
+    } else {
+        event::COPY_ERROR
+    };
+    event::dispatch_custom(target, event_type, true, true, detail.as_ref()).ok();
 }
 
 /// Copies a value to the clipboard in response to a copy-button click, then flashes a status icon.
@@ -58,6 +59,7 @@ pub async fn handle_copy(event: &Event, from: Option<String>) -> Option<()> {
 
             // A missing source is an error: nothing is copied in its place.
             let Some(element) = dom::existing::document().get_element_by_id(id) else {
+                report(&target, None);
                 show_status(&target, Status::Error).await;
                 return None;
             };
@@ -71,6 +73,7 @@ pub async fn handle_copy(event: &Event, from: Option<String>) -> Option<()> {
     };
 
     if value_to_copy.is_empty() {
+        report(&target, None);
         show_status(&target, Status::Error).await;
         return None;
     }
@@ -84,9 +87,11 @@ pub async fn handle_copy(event: &Event, from: Option<String>) -> Option<()> {
     .await
     .is_ok()
     {
+        report(&target, Some(&value_to_copy));
         show_status(&target, Status::Success).await;
         Some(())
     } else {
+        report(&target, None);
         show_status(&target, Status::Error).await;
         None
     }
@@ -103,8 +108,6 @@ fn read_value(element: &Element, is_property: bool, is_attribute: bool, field: &
 }
 
 async fn show_status(target: &Element, status: Status) {
-    status.announce(target);
-
     let copy_icon = target.query_selector(".copy-button-copy").ok().flatten();
     let success_icon = target.query_selector(".copy-button-success").ok().flatten();
     let error_icon = target.query_selector(".copy-button-error").ok().flatten();

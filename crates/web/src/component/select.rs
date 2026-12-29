@@ -4,27 +4,24 @@
 //! lives entirely in the DOM (classes and attributes), matching the markup
 //! produced by `wingy_hypertext::component::select`.
 
-use std::borrow::Cow;
-
 use hypertext::RenderableExt;
-use wasm_bindgen::JsCast;
+use js_sys::{Array, Object};
+use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::spawn_local;
 use wasm_dom as dom;
 use wasm_dom::event::EventListener;
+use wasm_dom::existing::JsObjectAccess;
 use wasm_dom::existing::access::{CastToElement, CastToHtmlElement};
 use web_sys::{Element, Event, HtmlInputElement, KeyboardEvent};
 use wingy_hypertext::component::tag::Tag;
-use wingy_hypertext::text;
 
 use crate::helper::popup;
 use crate::util::animate::animate_with_class;
-use crate::util::announce::announce;
 pub use crate::util::class::{is_disabled, is_multiple, is_open, is_selected};
 use crate::util::convert::bool_to_str;
 use crate::util::focus::{focus_without_scroll, scroll_into_view_within};
-use crate::util::form;
-use crate::util::text::{text, text_about};
 use crate::util::typeahead::{TypeaheadKey, typeahead_buffer, update_typeahead_buffer};
+use crate::util::{event, form};
 
 fn display_input(select: &Element) -> Option<HtmlInputElement> {
     select.query_selector(".display-input").ok()??.dyn_into().ok()
@@ -163,14 +160,24 @@ fn rebuild_tags(select: &Element, selected: &[Element]) -> Option<()> {
     Some(())
 }
 
+/// Sets what a `multiple` select says of its selection: the text of its
+/// display input, which the tags hide from the eye and a screen reader reads
+/// as the value of the combobox. For the listeners of `wg-selection-change`.
+pub fn set_display_text(select: &Element, text: &str) {
+    if let Some(display) = display_input(select) {
+        display.set_value(text);
+    }
+}
+
 /// Updates the value input, the display label, the tags, and the clear button
 /// to match the currently selected options. Must be called whenever the
 /// selection changes.
 pub fn selection_changed(select: &Element) -> Option<()> {
     let selected: Vec<Element> = options(select).into_iter().filter(is_selected).collect();
     let values: Vec<String> = selected.iter().map(option_value).collect();
+    let is_multiple = is_multiple(select);
 
-    if is_multiple(select) {
+    if is_multiple {
         rebuild_tags(select, &selected);
 
         // The tags may change the combobox height, so keep the open listbox anchored
@@ -185,30 +192,31 @@ pub fn selection_changed(select: &Element) -> Option<()> {
         input.set_value(&values.join(" "));
     }
 
-    let display_label = if is_multiple(select) {
-        match selected.len() {
-            0 => Cow::Borrowed(""),
-            1 => text(select, text::SELECTED_ONE, text::default::SELECTED_ONE),
-            n => text_about(
-                select,
-                text::SELECTED_MANY,
-                text::default::SELECTED_MANY,
-                &n.to_string(),
-            )
-            .into(),
-        }
+    // A single select displays the label of its option. What a `multiple`
+    // one says of its selection is a phrase, and so up to the application:
+    // the display input is emptied, and a listener of the event below fills
+    // it (`set_display_text`).
+    let display_label = if is_multiple {
+        String::new()
     } else {
-        selected
-            .first()
-            .map(option_label)
-            .map(Into::into)
-            .unwrap_or(Cow::Borrowed(""))
+        selected.first().map(option_label).unwrap_or_default()
     };
     display_input(select)?.set_value(&display_label);
 
+    if is_multiple {
+        let labels: Array = selected
+            .iter()
+            .map(|option| JsValue::from(option_label(option)))
+            .collect();
+        let detail = Object::new();
+        detail.set("count", selected.len() as u32);
+        detail.set("labels", labels);
+        event::dispatch_custom(select, event::SELECTION_CHANGE, true, true, detail.as_ref()).ok();
+    }
+
     // The clear button only shows when there is something to clear.
     if let Some(clear) = clear_button(select) {
-        if (values.is_empty() && display_label.is_empty()) || is_disabled(select) {
+        if values.is_empty() || is_disabled(select) {
             clear.set_attribute("hidden", "").ok();
         } else {
             clear.remove_attribute("hidden").ok();
@@ -399,7 +407,7 @@ fn handle_clear_click(event: &Event) -> Option<()> {
     selection_changed(&select);
     form::notify_input_change(&select);
     // The focus stays on the combobox, which says nothing of its value going
-    announce(&text(&select, text::CLEARED, text::default::CLEARED));
+    event::dispatch_custom(&select, event::CLEAR, true, true, &JsValue::NULL).ok();
     let display = display_input(&select)?;
     focus_without_scroll(&display);
 
@@ -426,13 +434,15 @@ fn handle_tag_remove_click(event: &Event) -> Option<()> {
             removed = Some(option_label(&option));
         }
     }
+    let removed = removed?;
     selection_changed(&select);
     form::notify_input_change(&select);
     // The tag is gone from the eye only. An option deselected in the listbox
     // needs no such word: it holds the focus, and its state is read out.
-    if let Some(label) = removed {
-        announce(&text_about(&select, text::REMOVED, text::default::REMOVED, &label));
-    }
+    let detail = Object::new();
+    detail.set("value", value);
+    detail.set("label", removed);
+    event::dispatch_custom(&select, event::DESELECT, true, true, detail.as_ref()).ok();
 
     Some(())
 }

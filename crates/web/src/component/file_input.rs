@@ -12,7 +12,7 @@ use std::collections::VecDeque;
 use std::iter;
 
 use const_format::concatcp;
-use js_sys::{Array, Promise, Reflect};
+use js_sys::{Array, Object, Promise, Reflect};
 use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 use wasm_dom as dom;
@@ -27,10 +27,7 @@ use wingy_hypertext::class::{
     FILE_INPUT_FILE_NAME, FILE_INPUT_FILE_REMOVE, FILE_INPUT_FILE_SIZE, FILE_INPUT_FILE_THUMBNAIL, FILE_INPUT_LIST,
 };
 use wingy_hypertext::convert::format_bytes;
-use wingy_hypertext::text;
 
-use crate::util::announce::announce;
-use crate::util::text::text_about;
 use crate::util::{event, form};
 
 const FILE_INPUT_SELECTOR: &str = concatcp!('.', FILE_INPUT);
@@ -192,20 +189,6 @@ impl FileInputHandle<HtmlInputElement> {
         Some(())
     }
 
-    // What a screen reader is told of files dropped in: the list they appear
-    // in is for the eye only
-    fn added_message(&self, files: &[File]) -> String {
-        match files {
-            [file] => text_about(&self.element, text::ADDED, text::default::ADDED, &file.name()),
-            files => text_about(
-                &self.element,
-                text::ADDED_MANY,
-                text::default::ADDED_MANY,
-                &files.len().to_string(),
-            ),
-        }
-    }
-
     fn add_dropped(&self, dropped: Vec<File>) -> Option<()> {
         let accept = self.control.accept();
         let dropped: Vec<File> = dropped
@@ -217,7 +200,7 @@ impl FileInputHandle<HtmlInputElement> {
             return None;
         }
 
-        let added = self.added_message(&dropped);
+        let names: Array = dropped.iter().map(|file| JsValue::from(file.name())).collect();
         let files = if self.control.multiple() {
             merge(self.files(), dropped)
         } else {
@@ -227,7 +210,7 @@ impl FileInputHandle<HtmlInputElement> {
         self.set_files(&files)?;
         // A drop is seen in the list only; the dialog of a pick is the
         // browser's own, and tells of its files itself
-        announce(&added);
+        self.report(event::ADD_FILES, &"names".into(), &names);
 
         Some(())
     }
@@ -291,15 +274,17 @@ impl FileInputHandle<HtmlInputElement> {
 
         let removed = files.remove(index);
         self.set_files(&files)?;
-        announce(&text_about(
-            &self.element,
-            text::REMOVED,
-            text::default::REMOVED,
-            &removed.name(),
-        ));
+        self.report(event::REMOVE_FILE, &"name".into(), &removed.name().into());
 
         // The button is gone with its item; keep the focus in the component
         self.control.focus().ok()
+    }
+
+    // Reports the outcome
+    fn report(&self, event_type: &str, property: &JsValue, value: &JsValue) {
+        let detail = Object::new();
+        Reflect::set(&detail, property, value).ok();
+        event::dispatch_custom(&self.element, event_type, true, true, detail.as_ref()).ok();
     }
 }
 

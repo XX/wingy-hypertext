@@ -23,6 +23,33 @@ pub const CHANGE: &str = "change";
 pub const HOVER: &str = "wg-hover";
 pub const COLOR_SCHEME_CHANGE: &str = "wg-color-scheme-change";
 
+// What a component has done that only the eye can see. The application says
+// it to a screen reader in its own words; `util::announce::listen_announcements`
+// does it in English. All of them bubble and can be canceled, which keeps the
+// default announcement from being made.
+
+/// Reported by a copy button once the value is on the clipboard: the detail
+/// carries the `value`.
+pub const COPY: &str = "wg-copy";
+/// Reported by a copy button that could not copy.
+pub const COPY_ERROR: &str = "wg-copy-error";
+/// Reported by a select emptied by its clear button.
+pub const CLEAR: &str = "wg-clear";
+/// Reported by a `multiple` select whenever its selection is set, the initial
+/// one included: the detail carries the `count` of the selected options and
+/// their `labels`. A listener says it in the display input of the select
+/// (`component::select::set_display_text`).
+pub const SELECTION_CHANGE: &str = "wg-selection-change";
+/// Reported by a `multiple` select when a tag is removed: the detail carries
+/// the `value` and the `label` of the option.
+pub const DESELECT: &str = "wg-deselect";
+/// Reported by a file input when files are dropped in: the detail carries
+/// their `names`.
+pub const ADD_FILES: &str = "wg-add-files";
+/// Reported by a file input when a file is removed from its list: the detail
+/// carries its `name`.
+pub const REMOVE_FILE: &str = "wg-remove-file";
+
 pub fn dispatch(element: &Element, event_type: &str, bubbles: bool) -> Result<bool, JsValue> {
     let init = EventInit::new();
     init.set_bubbles(bubbles);

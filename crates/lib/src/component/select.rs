@@ -77,29 +77,15 @@ pub struct Select<'a> {
     #[prop(into)]
     pub hint: Option<Cow<'a, str>>,
 
-    /// The built-in texts of the select; the ones left unset are in English.
-    pub texts: SelectTexts<'a>,
+    /// The name of the clear button for assistive devices; "Clear entry" by default.
+    #[prop(into)]
+    pub clear_label: Option<Cow<'a, str>>,
 
     #[as_ref]
     #[as_mut]
     pub attributes: CommonAttrs<'a>,
 
     pub children: Option<&'a dyn Renderable>,
-}
-
-/// The built-in texts of a [`Select`]. `{}` stands for what a text is about.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct SelectTexts<'a> {
-    /// The name of the clear button; "Clear entry".
-    pub clear: Option<Cow<'a, str>>,
-    /// Announced when the clear button empties the select; "Selection cleared".
-    pub cleared: Option<Cow<'a, str>>,
-    /// Announced when a tag is removed; "{} removed", with the label of the option.
-    pub removed: Option<Cow<'a, str>>,
-    /// Shown by a `multiple` select with one option selected; "1 option selected".
-    pub selected_one: Option<Cow<'a, str>>,
-    /// Shown by a `multiple` select with several; "{} options selected", with their number.
-    pub selected_many: Option<Cow<'a, str>>,
 }
 
 impl<'a> Renderable for Select<'a> {
@@ -125,10 +111,6 @@ impl<'a> Renderable for Select<'a> {
                 class=[&class_line]
                 style=[&style_line]
                 data-max-options-visible=[self.max_options_visible]
-                data-text-cleared=[&self.texts.cleared]
-                data-text-removed=[&self.texts.removed]
-                data-text-selected-one=[&self.texts.selected_one]
-                data-text-selected-many=[&self.texts.selected_many]
                 (self.get_attrs())
             >
                 @if let Some(label) = &self.label {
@@ -172,7 +154,13 @@ impl<'a> Renderable for Select<'a> {
                             aria-hidden="true"
                         />
                         @if self.with_clear {
-                            <button class=(CLEAR_BUTTON, " ", UNSTYLED_BUTTON) type="button" tabindex="-1" aria-label=(self.texts.clear.as_deref().unwrap_or(text::default::CLEAR_ENTRY)) hidden>
+                            <button
+                                class=(CLEAR_BUTTON, " ", UNSTYLED_BUTTON)
+                                type="button"
+                                tabindex="-1"
+                                aria-label=(self.clear_label.as_deref().unwrap_or(text::default::CLEAR_ENTRY))
+                                hidden
+                            >
                                 (fontawesome::regular::CircleXmark)
                             </button>
                         }

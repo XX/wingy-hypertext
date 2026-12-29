@@ -80,8 +80,10 @@ pub struct FileInput<'a> {
     #[prop(into)]
     pub hint: Option<Cow<'a, str>>,
 
-    /// The built-in texts of the file input; the ones left unset are in English.
-    pub texts: FileInputTexts<'a>,
+    /// The name of the button removing a file from the list, for assistive
+    /// devices; "Remove file" by default.
+    #[prop(into)]
+    pub remove_label: Option<Cow<'a, str>>,
 
     #[as_ref]
     #[as_mut]
@@ -89,19 +91,6 @@ pub struct FileInput<'a> {
 
     /// Custom content of the dropzone.
     pub children: Option<&'a dyn Renderable>,
-}
-
-/// The built-in texts of a [`FileInput`]. `{}` stands for what a text is about.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct FileInputTexts<'a> {
-    /// The name of the button removing a file from the list; "Remove file".
-    pub remove: Option<Cow<'a, str>>,
-    /// Announced when a file is dropped in; "{} added", with its name.
-    pub added: Option<Cow<'a, str>>,
-    /// Announced when several are; "{} files added", with their number.
-    pub added_many: Option<Cow<'a, str>>,
-    /// Announced when a file is removed from the list; "{} removed", with its name.
-    pub removed: Option<Cow<'a, str>>,
 }
 
 impl<'a> Renderable for FileInput<'a> {
@@ -127,9 +116,6 @@ impl<'a> Renderable for FileInput<'a> {
                 id=[id]
                 class=[&class_line]
                 style=[&style_line]
-                data-text-added=[&self.texts.added]
-                data-text-added-many=[&self.texts.added_many]
-                data-text-removed=[&self.texts.removed]
                 (self.get_attrs())
             >
                 @if let Some(label) = &self.label {
@@ -172,7 +158,7 @@ impl<'a> Renderable for FileInput<'a> {
                             <span class=FILE_INPUT_FILE_NAME></span>
                             <span class=FILE_INPUT_FILE_SIZE></span>
                         </span>
-                        <button class=(FILE_INPUT_FILE_REMOVE, " ", UNSTYLED_BUTTON) type="button" aria-label=(self.texts.remove.as_deref().unwrap_or(text::default::REMOVE_FILE))>
+                        <button class=(FILE_INPUT_FILE_REMOVE, " ", UNSTYLED_BUTTON) type="button" aria-label=(self.remove_label.as_deref().unwrap_or(text::default::REMOVE_FILE))>
                             (fontawesome::solid::Xmark)
                         </button>
                     </div>
