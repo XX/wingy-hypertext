@@ -393,9 +393,9 @@ checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
 
 [[package]]
 name = "html-escape"
-version = "0.2.15"
+version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c9356095b4b41197bba32173600e1582792cda618f65d12f68e2e77d273413c5"
+checksum = "d45ed4d99334da2a2f221504e8ffc8ad09baf2a452b154465a976bfde697b004"
 
 [[package]]
 name = "http"
@@ -439,7 +439,7 @@ checksum = "df3b46402a9d5adb4c86a0cf463f42e19994e3ee891101b1841f30a545cb49a9"
 [[package]]
 name = "hypertext"
 version = "0.12.1"
-source = "git+https://github.com/XX/hypertext?branch=dev#eed30d6b910ebf41912fd86da6100fb189206936"
+source = "git+https://github.com/XX/hypertext?branch=dev#e32493d6f5747573140a0fe4c5404ff60081c278"
 dependencies = [
  "axum-core",
  "bon",
@@ -452,12 +452,12 @@ dependencies = [
 [[package]]
 name = "hypertext-macros"
 version = "0.12.1"
-source = "git+https://github.com/XX/hypertext?branch=dev#eed30d6b910ebf41912fd86da6100fb189206936"
+source = "git+https://github.com/XX/hypertext?branch=dev#e32493d6f5747573140a0fe4c5404ff60081c278"
 dependencies = [
  "html-escape",
  "proc-macro2",
  "quote",
- "syn 2.0.119",
+ "syn 3.0.9",
 ]
 
 [[package]]
@@ -944,7 +944,7 @@ dependencies = [
 
 [[package]]
 name = "wingy-hypertext"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "derive_more",
  "hypertext",
@@ -955,7 +955,7 @@ dependencies = [
 
 [[package]]
 name = "wingy-hypertext-macros"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -964,7 +964,7 @@ dependencies = [
 
 [[package]]
 name = "wingy-hypertext-web"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "const_format",
  "futures",
