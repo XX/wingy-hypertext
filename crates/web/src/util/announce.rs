@@ -1,7 +1,6 @@
 //! Announcements for screen readers: a change that only the eye can see — an
 //! icon that turns into a check mark, a file that leaves a list — is told to
-//! assistive devices through a live region. A port of `live-announcer.ts` of
-//! Web Awesome.
+//! assistive devices through a live region.
 //!
 //! The components don't announce anything themselves: they report what has
 //! happened with events (`util::event`), and what is said of it is up to the
@@ -26,10 +25,11 @@ use wasm_dom as dom;
 use wasm_dom::event::EventListener;
 use wasm_dom::existing::access::CastToElement;
 use web_sys::{Element, Event};
-use wingy_hypertext::class::VISUALLY_HIDDEN_FORCE;
+use wingy_hypertext::class::{TAG_INPUT, VISUALLY_HIDDEN_FORCE};
 
 use crate::component::select;
-use crate::util::event;
+use crate::component::tag_input::{REASON_TOO_FEW, REASON_TOO_MANY};
+use crate::util::{event, form};
 
 /// Marks a live region, with its politeness as the value.
 const REGION_ATTR: &str = "data-wg-live";
@@ -131,11 +131,23 @@ pub fn detail_string(event: &Event, name: &str) -> Option<String> {
 }
 
 /// What the default listener says of an event, in English.
-fn defaultevent_event_message(event: &Event) -> Option<Cow<'static, str>> {
+fn default_event_message(event: &Event) -> Option<Cow<'static, str>> {
     let message = match event.type_().as_str() {
         event::COPY => Cow::Borrowed("Copied"),
         event::COPY_ERROR => Cow::Borrowed("Error"),
+        event::CLEAR if is_tag_input(event) => Cow::Borrowed("All tags removed"),
         event::CLEAR => Cow::Borrowed("Selection cleared"),
+        event::REMOVE_TAG => removed_message(&detail_string(event, "value")?).into(),
+        event::DUPLICATE_TAG => format!("{} is already added", detail_string(event, "value")?).into(),
+        event::ADD_TAGS => {
+            let detail = Reflect::get(event, &"detail".into()).ok()?;
+            let values: Array = Reflect::get(&detail, &"values".into()).ok()?.dyn_into().ok()?;
+            match values.length() {
+                0 => return None,
+                1 => format!("{} added", values.get(0).as_string()?).into(),
+                count => format!("{count} tags added").into(),
+            }
+        },
         event::DESELECT => removed_message(&detail_string(event, "label")?).into(),
         event::REMOVE_FILE => removed_message(&detail_string(event, "name")?).into(),
         event::ADD_FILES => {
@@ -148,6 +160,13 @@ fn defaultevent_event_message(event: &Event) -> Option<Cow<'static, str>> {
     };
 
     Some(message)
+}
+
+fn is_tag_input(event: &Event) -> bool {
+    event
+        .target()
+        .and_then(|target| target.maybe_into_element())
+        .is_some_and(|target| target.class_list().contains(TAG_INPUT))
 }
 
 /// What a `multiple` select says of its selection.
@@ -179,6 +198,25 @@ pub fn describe_selection<'a>(event: &Event, selection_text: impl Fn(usize) -> C
     Some(())
 }
 
+fn tags_error(reason: &str, limit: u32) -> Option<Cow<'static, str>> {
+    let tags = if limit == 1 { "tag" } else { "tags" };
+    match reason {
+        REASON_TOO_FEW => Some(format!("Add at least {limit} {tags}").into()),
+        REASON_TOO_MANY => Some(format!("Add no more than {limit} {tags}").into()),
+        _ => None,
+    }
+}
+
+pub fn set_tags_error<'a>(event: &Event, tags_error: impl Fn(&str, u32) -> Option<Cow<'a, str>>) -> Option<()> {
+    let control = event.target()?.maybe_into_element()?;
+    let detail = Reflect::get(event, &"detail".into()).ok()?;
+    let reason = Reflect::get(&detail, &"reason".into()).ok()?.as_string()?;
+    let limit = Reflect::get(&detail, &if reason == REASON_TOO_FEW { "min" } else { "max" }.into())
+        .ok()?
+        .as_f64()?;
+    form::set_error(&control, tags_error(&reason, limit as _).as_deref())
+}
+
 /// Installs the announcements: what the components report is said to screen
 /// readers.
 ///
@@ -189,6 +227,7 @@ pub fn describe_selection<'a>(event: &Event, selection_text: impl Fn(usize) -> C
 pub fn listen_announcements_with(
     event_message: impl Fn(&Event) -> Option<Cow<'static, str>> + Clone + 'static,
     selection_text: impl Fn(usize) -> Cow<'static, str> + 'static,
+    tags_error: impl Fn(&str, u32) -> Option<Cow<'static, str>> + 'static,
 ) {
     let document = dom::existing::document();
 
@@ -199,6 +238,9 @@ pub fn listen_announcements_with(
         event::DESELECT,
         event::ADD_FILES,
         event::REMOVE_FILE,
+        event::ADD_TAGS,
+        event::REMOVE_TAG,
+        event::DUPLICATE_TAG,
     ] {
         let event_message = event_message.clone();
         document.add_steady_event_listener(event_type, move |event| {
@@ -217,17 +259,24 @@ pub fn listen_announcements_with(
             describe_selection(&event, &selection_text);
         }
     });
+
+    // Not an announcement either: the words of an error only the component
+    // can tell, which the browser shows
+    document.add_steady_event_listener(event::TAGS_VALIDITY, move |event| {
+        set_tags_error(&event, &tags_error);
+    });
 }
 
 /// Installs the default announcements: what the components report is said to
 /// screen readers in English.
 pub fn listen_announcements() {
-    listen_announcements_with(defaultevent_event_message, selection_text)
+    listen_announcements_with(default_event_message, selection_text, tags_error);
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{added_message, removed_message, selection_text};
+    use super::{added_message, removed_message, selection_text, tags_error};
+    use crate::component::tag_input::{REASON_TOO_FEW, REASON_TOO_MANY};
 
     #[test]
     fn default_messages() {
@@ -235,6 +284,12 @@ mod tests {
         assert_eq!(selection_text(0), "");
         assert_eq!(selection_text(1), "1 option selected");
         assert_eq!(selection_text(3), "3 options selected");
+        assert_eq!(tags_error(REASON_TOO_FEW, 1).as_deref(), Some("Add at least 1 tag"));
+        assert_eq!(
+            tags_error(REASON_TOO_MANY, 3).as_deref(),
+            Some("Add no more than 3 tags")
+        );
+        assert_eq!(tags_error("other", 3), None);
         assert_eq!(added_message(&[]), None);
         assert_eq!(added_message(&["a.txt".to_string()]).as_deref(), Some("a.txt added"));
         assert_eq!(

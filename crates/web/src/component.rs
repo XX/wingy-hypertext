@@ -9,5 +9,6 @@ pub mod rating;
 pub mod select;
 pub mod slider;
 pub mod tag;
+pub mod tag_input;
 pub mod textarea;
 pub mod tooltip;

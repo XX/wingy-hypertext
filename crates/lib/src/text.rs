@@ -13,6 +13,7 @@ pub mod default {
     pub const REMOVE: &str = "Remove";
     pub const REMOVE_FILE: &str = "Remove file";
     pub const CLEAR_ENTRY: &str = "Clear entry";
+    pub const TAG_HELP: &str = "Press Backspace or Delete to remove this tag.";
     pub const OPEN_NAVIGATION: &str = "Open navigation";
     pub const TOGGLE_COLOR_SCHEME: &str = "Toggle color scheme";
     pub const TOGGLE_DIRECTION: &str = "Toggle text direction";

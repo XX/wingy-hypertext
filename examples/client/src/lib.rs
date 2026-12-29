@@ -29,6 +29,7 @@ use wingy_hypertext_web::component::rating::listen_ratings;
 use wingy_hypertext_web::component::select::{init_selects, listen_selects};
 use wingy_hypertext_web::component::slider::{init_sliders, listen_sliders};
 use wingy_hypertext_web::component::tag::listen_remove_tags;
+use wingy_hypertext_web::component::tag_input::{init_tag_inputs, listen_tag_inputs};
 use wingy_hypertext_web::component::textarea::{init_textareas, listen_textareas};
 use wingy_hypertext_web::component::tooltip::{init_tooltips, listen_tooltips};
 use wingy_hypertext_web::helper::animation::init_animations;
@@ -64,6 +65,7 @@ pub fn init() {
     listen_announcements();
     listen_file_inputs();
     listen_selects();
+    listen_tag_inputs();
     listen_ratings();
     listen_sliders();
     listen_textareas();
@@ -87,6 +89,7 @@ pub fn init() {
     component::rating::listen_rating_overview();
     component::slider::listen_slider_overview();
     component::tooltip::listen_tooltip_overview();
+    component::tag_input::listen_tag_input_overview();
 }
 
 /// Re-initialization run after every htmx settle.
@@ -99,6 +102,7 @@ pub fn reinit() {
     init_color_scheme_selectors();
     init_checkboxes();
     init_selects();
+    init_tag_inputs();
     init_sliders();
     init_popups();
     init_textareas();
@@ -150,6 +154,7 @@ fn main_section(route_path: &str) -> impl Renderable {
             "slider" => (component::slider::overview()),
             "switch" => (component::switch::overview()),
             "tag" => (component::tag::overview()),
+            "tag-input" => (component::tag_input::overview()),
             "textarea" => (component::textarea::overview()),
             "tooltip" => (component::tooltip::overview()),
             _ => {},
@@ -393,6 +398,16 @@ pub fn render_root(url_path: &str) -> String {
                             hx-push-url="true"
                         >
                             <span>"Tag"</span>
+                        </a>
+                        <a
+                            class=FLANK
+                            href="/tag-input"
+                            hx-get="/tag-input"
+                            hx-target=".main-content"
+                            hx-swap="innerHTML"
+                            hx-push-url="true"
+                        >
+                            <span>"Tag Input"</span>
                         </a>
                         <a
                             class=FLANK

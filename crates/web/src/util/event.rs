@@ -33,7 +33,7 @@ pub const COLOR_SCHEME_CHANGE: &str = "wg-color-scheme-change";
 pub const COPY: &str = "wg-copy";
 /// Reported by a copy button that could not copy.
 pub const COPY_ERROR: &str = "wg-copy-error";
-/// Reported by a select emptied by its clear button.
+/// Reported by a select or a tag input emptied by its clear button.
 pub const CLEAR: &str = "wg-clear";
 /// Reported by a `multiple` select whenever its selection is set, the initial
 /// one included: the detail carries the `count` of the selected options and
@@ -43,6 +43,21 @@ pub const SELECTION_CHANGE: &str = "wg-selection-change";
 /// Reported by a `multiple` select when a tag is removed: the detail carries
 /// the `value` and the `label` of the option.
 pub const DESELECT: &str = "wg-deselect";
+/// Reported by a tag input before typed text becomes a tag: the detail carries
+/// the `inputValue`. Canceling it refuses the tag.
+pub const CREATE: &str = "wg-create";
+/// Reported by a tag input when tags are added: the detail carries their `values`.
+pub const ADD_TAGS: &str = "wg-add-tags";
+/// Reported by a tag input when a tag is removed: the detail carries its `value`.
+pub const REMOVE_TAG: &str = "wg-remove-tag";
+/// Reported by a tag input that refused a tag it already has: the detail
+/// carries the `value`.
+pub const DUPLICATE_TAG: &str = "wg-duplicate-tag";
+/// Reported by a tag input whenever its tags are set: the detail carries the
+/// `reason` its number is wrong for (`too-few`, `too-many` or `null`), the
+/// `count`, and the `min` and `max` limits. A listener puts the error into
+/// words and sets it (`form::set_error`). Not cancelable.
+pub const TAGS_VALIDITY: &str = "wg-tags-validity";
 /// Reported by a file input when files are dropped in: the detail carries
 /// their `names`.
 pub const ADD_FILES: &str = "wg-add-files";
