@@ -8,9 +8,10 @@ use wingy_hypertext_macros::{Props, const_str};
 
 use crate::action::ActionSetters;
 use crate::appearance::Appearance::Plain;
-use crate::attributes::{CommonAttributeSetters, CommonAttrs};
+use crate::attributes::{CommonAttributeSetters, CommonAttrs, NamedAttribute};
 use crate::class::{COPY_BUTTON, COPY_BUTTON_COPY, COPY_BUTTON_ERROR, COPY_BUTTON_SUCCESS, ICON};
 use crate::component::button::Button;
+use crate::text;
 
 #[derive(Default, AsRef, AsMut, Props)]
 #[const_str(CLASS = COPY_BUTTON)]
@@ -20,6 +21,14 @@ pub struct CopyButton<'a> {
 
     #[prop(into)]
     pub from: Option<Cow<'a, str>>,
+
+    /// Announced to assistive devices when the value is copied; "Copied" by default.
+    #[prop(into)]
+    pub copied_text: Option<Cow<'a, str>>,
+
+    /// Announced when it could not be; "Error" by default.
+    #[prop(into)]
+    pub error_text: Option<Cow<'a, str>>,
 
     #[as_ref]
     #[as_mut]
@@ -38,7 +47,18 @@ impl<'a> Renderable for CopyButton<'a> {
             };
             @let from = format!(r#"{{"from":"{}"}}"#, self.from.as_deref().unwrap_or(""));
 
-            <Button attributes=(self.attributes.clone()) classes appearance=Plain disabled=(self.disabled) action="copy" action_args=from>
+            @let attributes = {
+                let mut attributes = self.attributes.clone();
+                if let Some(copied) = &self.copied_text {
+                    attributes.add_attr(NamedAttribute::new(text::COPIED.into(), copied as _));
+                }
+                if let Some(error) = &self.error_text {
+                    attributes.add_attr(NamedAttribute::new(text::ERROR.into(), error as _));
+                }
+                attributes
+            };
+
+            <Button attributes classes appearance=Plain disabled=(self.disabled) action="copy" action_args=from>
                 @if let Some(children) = self.children {
                     (children)
                 } @else {

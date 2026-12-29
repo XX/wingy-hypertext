@@ -13,7 +13,7 @@ use crate::class::{
 };
 use crate::component::button::Button;
 use crate::layout::INVISIBLE;
-use crate::{attrs, div_component};
+use crate::{attrs, div_component, text};
 
 /// A dialog, appears above the page and requires the user's immediate
 /// attention: confirmations, forms or focused tasks that interrupt the main
@@ -121,6 +121,11 @@ pub struct DialogHeader<'a> {
     #[prop(into)]
     pub title_id: Cow<'a, str>,
 
+    /// The name of the close button for assistive devices; "Close" by default.
+    /// Has no effect with `bare`: there it is set on the header actions.
+    #[prop(into)]
+    pub close_label: Option<Cow<'a, str>>,
+
     #[as_ref]
     #[as_mut]
     pub attributes: CommonAttrs<'a>,
@@ -146,7 +151,7 @@ impl<'a> Renderable for DialogHeader<'a> {
                     } @else {
                         <DialogTitle id=(title_id)/>
                     }
-                    <DialogHeaderActions/>
+                    <DialogHeaderActions self_close_label=(self.close_label.clone())/>
                 }
             </div>
         }
@@ -193,6 +198,10 @@ impl<'a> Renderable for DialogTitle<'a> {
 pub struct DialogHeaderActions<'a> {
     pub bare: bool,
 
+    /// The name of the close button for assistive devices; "Close" by default.
+    #[prop(into)]
+    pub close_label: Option<Cow<'a, str>>,
+
     #[as_ref]
     #[as_mut]
     pub attributes: CommonAttrs<'a>,
@@ -206,11 +215,13 @@ impl<'a> Renderable for DialogHeaderActions<'a> {
         let class_line = self.class_line_with(&[Self::CLASS]);
         let style_line = self.style_line_with(&[]);
 
+        let close_label = self.close_label.as_deref().unwrap_or(text::default::CLOSE);
+
         rsx! {
             <div id=[id] class=[&class_line] style=[&style_line] (self.get_attrs())>
                 (self.children)
                 @if !self.bare {
-                    <Button class=DIALOG_CLOSE appearance=Plain attrs=(attrs!["data-dialog" = &"close", "aria-label" = &"Close"])>
+                    <Button class=DIALOG_CLOSE appearance=Plain attrs=(attrs!["data-dialog" = &"close", "aria-label" = &close_label])>
                         <span class=ICON>
                             (fontawesome::solid::Xmark)
                         </span>

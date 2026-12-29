@@ -14,6 +14,7 @@ use crate::class::{
     UNSTYLED_BUTTON,
 };
 use crate::component::copy_button::CopyButton;
+use crate::text;
 
 #[derive(Default, AsRef, AsMut, Props)]
 #[const_str(CLASS = CODE_EXAMPLE)]
@@ -145,6 +146,14 @@ pub struct CodeExampleButton<'a> {
     /// in `wingy-hypertext-web` (`layout::code_example`).
     pub direction: bool,
 
+    /// The name of the color scheme button; "Toggle color scheme" by default.
+    #[prop(into)]
+    pub color_scheme_label: Option<Cow<'a, str>>,
+
+    /// The name of the direction button; "Toggle text direction" by default.
+    #[prop(into)]
+    pub direction_label: Option<Cow<'a, str>>,
+
     #[as_ref]
     #[as_mut]
     pub attributes: CommonAttrs<'a>,
@@ -157,6 +166,15 @@ impl<'a> Renderable for CodeExampleButton<'a> {
         let id = self.not_empty_id();
         let class_line = self.class_line_with(&[Self::CLASS]);
         let style_line = self.style_line_with(&[]);
+
+        let color_scheme_label = self
+            .color_scheme_label
+            .as_deref()
+            .unwrap_or(text::default::TOGGLE_COLOR_SCHEME);
+        let direction_label = self
+            .direction_label
+            .as_deref()
+            .unwrap_or(text::default::TOGGLE_DIRECTION);
 
         rsx! {
             <div id=[id] class=[&class_line] style=[&style_line] (self.get_attrs())>
@@ -171,8 +189,8 @@ impl<'a> Renderable for CodeExampleButton<'a> {
                     <button
                         class=(CODE_EXAMPLE_THEME, " ", UNSTYLED_BUTTON)
                         type="button"
-                        title="Toggle color scheme"
-                        aria-label="Toggle color scheme"
+                        title=(color_scheme_label)
+                        aria-label=(color_scheme_label)
                     >
                         <span class=(ICON, " ", CODE_EXAMPLE_THEME_LIGHT)>
                             (fontawesome_ext::regular::SunBright)
@@ -186,8 +204,8 @@ impl<'a> Renderable for CodeExampleButton<'a> {
                     <button
                         class=(CODE_EXAMPLE_DIR, " ", UNSTYLED_BUTTON)
                         type="button"
-                        title="Toggle text direction"
-                        aria-label="Toggle text direction"
+                        title=(direction_label)
+                        aria-label=(direction_label)
                     >
                         <span class=(ICON, " ", CODE_EXAMPLE_DIR_LTR)>
                             (fontawesome_ext::regular::AlignLeft)

@@ -13,4 +13,5 @@ pub mod generation;
 pub mod id;
 pub mod modal;
 pub mod scroll;
+pub mod text;
 pub mod typeahead;

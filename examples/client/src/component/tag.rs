@@ -181,5 +181,28 @@ pub fn overview() -> impl Renderable {
             </CodeExampleSource>
             <CodeExampleButton color_scheme=true direction=true>"Code"</CodeExampleButton>
         </CodeExample>
+
+        <Head level=H3 id="texts" anchor=true>
+            "Texts"
+        </Head>
+        <p>"The remove button is named \"Remove\" for assistive devices. Like every built-in text of the "
+            "library, the name is a prop with an English default: set "<code>"remove_label"</code>
+            " to say it in the language of your application."
+        </p>
+        <CodeExample>
+            <CodeExamplePreview resize=true>
+                <div class="removable">
+                    <Tag with_remove=true remove_label="Удалить" style="transition: opacity var(--wa-transition-normal);">
+                        "Метка"
+                    </Tag>
+                </div>
+            </CodeExamplePreview>
+            <CodeExampleSource copy_button=true>
+                <code class="language-html">r#"
+                    <Tag with_remove=true remove_label="Удалить">"Метка"</Tag>
+                "#</code>
+            </CodeExampleSource>
+            <CodeExampleButton color_scheme=true direction=true>"Code"</CodeExampleButton>
+        </CodeExample>
     }
 }

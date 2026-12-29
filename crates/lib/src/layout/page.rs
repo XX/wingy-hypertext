@@ -9,7 +9,7 @@ use wingy_hypertext_macros::{Props, const_str};
 use crate::attributes::{CommonAttributeGetters, CommonAttributeSetters, CommonAttrs};
 use crate::class::{ICON, PAGE, PAGE_BODY, PAGE_MENU, PAGE_NAVIGATION_DRAWER, PAGE_NAVIGATION_TOGGLE, UNSTYLED_BUTTON};
 use crate::layout::drawer::{Drawer, DrawerBody, DrawerHeader, DrawerPlacement};
-use crate::{attrs, div_component};
+use crate::{attrs, div_component, text};
 
 /// The id of the drawer [`Page`] renders for the mobile navigation, and the one
 /// [`PageNavigationToggle`] opens.
@@ -160,6 +160,10 @@ impl<'a> Renderable for Page<'a> {
 #[const_str(CLASS = PAGE_NAVIGATION_TOGGLE)]
 #[props(builder)]
 pub struct PageNavigationToggle<'a> {
+    /// The name of the button for assistive devices; "Open navigation" by default.
+    #[prop(into)]
+    pub label: Option<Cow<'a, str>>,
+
     #[as_ref]
     #[as_mut]
     pub attributes: CommonAttrs<'a>,
@@ -182,7 +186,7 @@ impl<'a> Renderable for PageNavigationToggle<'a> {
                 type="button"
                 data-toggle-nav=""
                 data-drawer="open page-navigation"
-                aria-label="Open navigation"
+                aria-label=(self.label.as_deref().unwrap_or(text::default::OPEN_NAVIGATION))
                 aria-controls=NAVIGATION_ID
                 (self.get_attrs())
             >

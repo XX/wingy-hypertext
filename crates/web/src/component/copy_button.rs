@@ -3,15 +3,33 @@ use wasm_dom as dom;
 use wasm_dom::existing::JsObjectAccess;
 use wasm_dom::existing::access::{CastToElement, CastToHtmlElement};
 use web_sys::{Element, Event};
+use wingy_hypertext::text;
 
 use crate::util::action::register_action;
 use crate::util::animate::animate_with_class;
 use crate::util::announce::announce;
+use crate::util::text::text;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Status {
     Success,
     Error,
+}
+
+impl Status {
+    fn is_success(&self) -> bool {
+        matches!(self, Self::Success)
+    }
+
+    // What a screen reader is told of the outcome: the icon that shows it is
+    // for the eye only
+    fn announce(&self, target: &Element) {
+        announce(&if self.is_success() {
+            text(target, text::COPIED, text::default::COPIED)
+        } else {
+            text(target, text::ERROR, text::default::ERROR)
+        });
+    }
 }
 
 /// Copies a value to the clipboard in response to a copy-button click, then flashes a status icon.
@@ -84,23 +102,14 @@ fn read_value(element: &Element, is_property: bool, is_attribute: bool, field: &
     }
 }
 
-// What a screen reader is told of the outcome: the icon that shows it is for
-// the eye only.
-const COPIED: &str = "Copied";
-const ERROR: &str = "Error";
-
 async fn show_status(target: &Element, status: Status) {
-    announce(if status == Status::Success { COPIED } else { ERROR });
+    status.announce(target);
 
     let copy_icon = target.query_selector(".copy-button-copy").ok().flatten();
     let success_icon = target.query_selector(".copy-button-success").ok().flatten();
     let error_icon = target.query_selector(".copy-button-error").ok().flatten();
 
-    let icon_to_show = if status == Status::Success {
-        success_icon
-    } else {
-        error_icon
-    };
+    let icon_to_show = if status.is_success() { success_icon } else { error_icon };
 
     if let Some(copy_icon) = &copy_icon {
         animate_with_class(copy_icon, "hide").await.ok();

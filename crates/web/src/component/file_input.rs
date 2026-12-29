@@ -27,8 +27,10 @@ use wingy_hypertext::class::{
     FILE_INPUT_FILE_NAME, FILE_INPUT_FILE_REMOVE, FILE_INPUT_FILE_SIZE, FILE_INPUT_FILE_THUMBNAIL, FILE_INPUT_LIST,
 };
 use wingy_hypertext::convert::format_bytes;
+use wingy_hypertext::text;
 
 use crate::util::announce::announce;
+use crate::util::text::text_about;
 use crate::util::{event, form};
 
 const FILE_INPUT_SELECTOR: &str = concatcp!('.', FILE_INPUT);
@@ -190,6 +192,20 @@ impl FileInputHandle<HtmlInputElement> {
         Some(())
     }
 
+    // What a screen reader is told of files dropped in: the list they appear
+    // in is for the eye only
+    fn added_message(&self, files: &[File]) -> String {
+        match files {
+            [file] => text_about(&self.element, text::ADDED, text::default::ADDED, &file.name()),
+            files => text_about(
+                &self.element,
+                text::ADDED_MANY,
+                text::default::ADDED_MANY,
+                &files.len().to_string(),
+            ),
+        }
+    }
+
     fn add_dropped(&self, dropped: Vec<File>) -> Option<()> {
         let accept = self.control.accept();
         let dropped: Vec<File> = dropped
@@ -201,7 +217,7 @@ impl FileInputHandle<HtmlInputElement> {
             return None;
         }
 
-        let added = added_message(&dropped);
+        let added = self.added_message(&dropped);
         let files = if self.control.multiple() {
             merge(self.files(), dropped)
         } else {
@@ -275,24 +291,16 @@ impl FileInputHandle<HtmlInputElement> {
 
         let removed = files.remove(index);
         self.set_files(&files)?;
-        announce(&removed_message(&removed));
+        announce(&text_about(
+            &self.element,
+            text::REMOVED,
+            text::default::REMOVED,
+            &removed.name(),
+        ));
 
         // The button is gone with its item; keep the focus in the component
         self.control.focus().ok()
     }
-}
-
-// What a screen reader is told of a change of the list, which is for the eye
-// only.
-fn added_message(files: &[File]) -> String {
-    match files {
-        [file] => format!("{} added", file.name()),
-        files => format!("{} files added", files.len()),
-    }
-}
-
-fn removed_message(file: &File) -> String {
-    format!("{} removed", file.name())
 }
 
 /// Whether a file matches the `accept` attribute of a control: a

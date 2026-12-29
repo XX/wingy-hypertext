@@ -14,7 +14,7 @@ use crate::class::{
 };
 use crate::component::button::Button;
 use crate::layout::INVISIBLE;
-use crate::{attrs, div_component};
+use crate::{attrs, div_component, text};
 
 /// The direction from which the drawer will open.
 #[derive(Copy, Clone, Debug, Default, IntoStaticStr, AsRefStr, PartialEq, Eq)]
@@ -138,6 +138,11 @@ pub struct DrawerHeader<'a> {
     #[prop(into)]
     pub title_id: Cow<'a, str>,
 
+    /// The name of the close button for assistive devices; "Close" by default.
+    /// Has no effect with `bare`: there it is set on the header actions.
+    #[prop(into)]
+    pub close_label: Option<Cow<'a, str>>,
+
     pub children: Option<&'a dyn Renderable>,
 }
 
@@ -159,7 +164,7 @@ impl<'a> Renderable for DrawerHeader<'a> {
                     } @else {
                         <DrawerTitle id=(title_id)/>
                     }
-                    <DrawerHeaderActions/>
+                    <DrawerHeaderActions self_close_label=(self.close_label.clone())/>
                 }
             </div>
         }
@@ -206,6 +211,10 @@ impl<'a> Renderable for DrawerTitle<'a> {
 pub struct DrawerHeaderActions<'a> {
     pub bare: bool,
 
+    /// The name of the close button for assistive devices; "Close" by default.
+    #[prop(into)]
+    pub close_label: Option<Cow<'a, str>>,
+
     #[as_ref]
     #[as_mut]
     pub attributes: CommonAttrs<'a>,
@@ -219,11 +228,13 @@ impl<'a> Renderable for DrawerHeaderActions<'a> {
         let class_line = self.class_line_with(&[Self::CLASS]);
         let style_line = self.style_line_with(&[]);
 
+        let close_label = self.close_label.as_deref().unwrap_or(text::default::CLOSE);
+
         rsx! {
             <div id=[id] class=[&class_line] style=[&style_line] (self.get_attrs())>
                 (self.children)
                 @if !self.bare {
-                    <Button class=DRAWER_CLOSE appearance=Plain attrs=(attrs!["data-drawer" = &"close", "aria-label" = &"Close"])>
+                    <Button class=DRAWER_CLOSE appearance=Plain attrs=(attrs!["data-drawer" = &"close", "aria-label" = &close_label])>
                         <span class=ICON>
                             (fontawesome::solid::Xmark)
                         </span>

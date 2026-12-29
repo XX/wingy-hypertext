@@ -4,6 +4,8 @@
 //! lives entirely in the DOM (classes and attributes), matching the markup
 //! produced by `wingy_hypertext::component::select`.
 
+use std::borrow::Cow;
+
 use hypertext::RenderableExt;
 use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::spawn_local;
@@ -12,6 +14,7 @@ use wasm_dom::event::EventListener;
 use wasm_dom::existing::access::{CastToElement, CastToHtmlElement};
 use web_sys::{Element, Event, HtmlInputElement, KeyboardEvent};
 use wingy_hypertext::component::tag::Tag;
+use wingy_hypertext::text;
 
 use crate::helper::popup;
 use crate::util::animate::animate_with_class;
@@ -20,6 +23,7 @@ pub use crate::util::class::{is_disabled, is_multiple, is_open, is_selected};
 use crate::util::convert::bool_to_str;
 use crate::util::focus::{focus_without_scroll, scroll_into_view_within};
 use crate::util::form;
+use crate::util::text::{text, text_about};
 use crate::util::typeahead::{TypeaheadKey, typeahead_buffer, update_typeahead_buffer};
 
 fn display_input(select: &Element) -> Option<HtmlInputElement> {
@@ -60,14 +64,19 @@ fn current_option(select: &Element) -> Option<Element> {
 
 fn option_label(option: &Element) -> String {
     option.get_attribute("data-label").unwrap_or_else(|| {
-        option
+        let label = option
             .query_selector(".option-label")
             .ok()
             .flatten()
             .and_then(|label| label.text_content())
-            .unwrap_or_default()
-            .trim()
-            .to_string()
+            .unwrap_or_default();
+
+        let trimmed = label.trim();
+        if trimmed.len() != label.len() {
+            trimmed.to_string()
+        } else {
+            label
+        }
     })
 }
 
@@ -177,14 +186,23 @@ pub fn selection_changed(select: &Element) -> Option<()> {
     }
 
     let display_label = if is_multiple(select) {
-        // Web Awesome localizes this term; only the English variant is provided here.
         match selected.len() {
-            0 => String::new(),
-            1 => "1 option selected".to_string(),
-            n => format!("{n} options selected"),
+            0 => Cow::Borrowed(""),
+            1 => text(select, text::SELECTED_ONE, text::default::SELECTED_ONE),
+            n => text_about(
+                select,
+                text::SELECTED_MANY,
+                text::default::SELECTED_MANY,
+                &n.to_string(),
+            )
+            .into(),
         }
     } else {
-        selected.first().map(option_label).unwrap_or_default()
+        selected
+            .first()
+            .map(option_label)
+            .map(Into::into)
+            .unwrap_or(Cow::Borrowed(""))
     };
     display_input(select)?.set_value(&display_label);
 
@@ -366,9 +384,6 @@ fn handle_option_click(event: &Event) -> Option<()> {
     Some(())
 }
 
-// What a screen reader is told when the clear button empties the select
-const CLEARED: &str = "Selection cleared";
-
 fn handle_clear_click(event: &Event) -> Option<()> {
     let target = event.target()?.maybe_into_element()?;
     let clear = target.closest(".select .clear-button").ok()??;
@@ -384,7 +399,7 @@ fn handle_clear_click(event: &Event) -> Option<()> {
     selection_changed(&select);
     form::notify_input_change(&select);
     // The focus stays on the combobox, which says nothing of its value going
-    announce(CLEARED);
+    announce(&text(&select, text::CLEARED, text::default::CLEARED));
     let display = display_input(&select)?;
     focus_without_scroll(&display);
 
@@ -416,7 +431,7 @@ fn handle_tag_remove_click(event: &Event) -> Option<()> {
     // The tag is gone from the eye only. An option deselected in the listbox
     // needs no such word: it holds the focus, and its state is read out.
     if let Some(label) = removed {
-        announce(&format!("{label} removed"));
+        announce(&text_about(&select, text::REMOVED, text::default::REMOVED, &label));
     }
 
     Some(())

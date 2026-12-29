@@ -15,6 +15,7 @@ pub mod link;
 pub mod orientation;
 #[cfg(test)]
 pub mod tests;
+pub mod text;
 pub mod variant;
 
 #[macro_export]

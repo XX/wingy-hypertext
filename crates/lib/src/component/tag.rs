@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use derive_more::{AsMut, AsRef};
 use hypertext::prelude::{AriaAttributes, GlobalAttributes, hypertext_elements};
 use hypertext::{Buffer, Renderable, rsx};
@@ -7,6 +9,7 @@ use wingy_hypertext_macros::{Props, const_str};
 use crate::appearance::Appearance;
 use crate::attributes::{CommonAttributeGetters, CommonAttrs};
 use crate::class::{PILL, TAG, TAG_CONTENT, TAG_REMOVE, UNSTYLED_BUTTON};
+use crate::text;
 use crate::variant::Variant;
 
 /// A compact visual marker: use it for status indicators, filters, or removable
@@ -29,6 +32,10 @@ pub struct Tag<'a> {
     /// Makes the tag removable and shows a remove button.
     pub with_remove: bool,
 
+    /// The name of the remove button for assistive devices; "Remove" by default.
+    #[prop(into)]
+    pub remove_label: Option<Cow<'a, str>>,
+
     #[as_ref]
     #[as_mut]
     pub attributes: CommonAttrs<'a>,
@@ -43,6 +50,7 @@ impl<'a> Default for Tag<'a> {
             appearance: Appearance::FilledOutlined,
             pill: false,
             with_remove: false,
+            remove_label: None,
             attributes: CommonAttrs::default(),
             children: None,
         }
@@ -64,7 +72,7 @@ impl<'a> Renderable for Tag<'a> {
             <span id=[id] class=[&class_line] style=[&style_line] (self.get_attrs())>
                 <span class=TAG_CONTENT>(self.children)</span>
                 @if self.with_remove {
-                    <button class=(TAG_REMOVE, " ", UNSTYLED_BUTTON) type="button" tabindex="-1" aria-label="Remove">
+                    <button class=(TAG_REMOVE, " ", UNSTYLED_BUTTON) type="button" tabindex="-1" aria-label=(self.remove_label.as_deref().unwrap_or(text::default::REMOVE))>
                         (fontawesome::solid::Xmark)
                     </button>
                 }

@@ -15,6 +15,7 @@ use crate::component::tooltip::{Tooltip, TooltipTrigger, TooltipTriggers};
 use crate::convert::{bool_to_str, number_to_string, percentage};
 use crate::helper::popup::PopupPlacement;
 use crate::orientation::Orientation;
+use crate::text;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct SliderTooltip {
@@ -115,6 +116,15 @@ pub struct Slider<'a> {
     #[prop(into)]
     pub hint: Option<Cow<'a, str>>,
 
+    /// The names of the thumbs of a range slider for assistive devices,
+    /// "Minimum value" and "Maximum value" by default. A slider with a label
+    /// names them "{label} ({name})".
+    #[prop(into)]
+    pub min_label: Option<Cow<'a, str>>,
+
+    #[prop(into)]
+    pub max_label: Option<Cow<'a, str>>,
+
     #[as_ref]
     #[as_mut]
     pub attributes: CommonAttrs<'a>,
@@ -140,6 +150,8 @@ impl<'a> Default for Slider<'a> {
             name: None,
             label: None,
             hint: None,
+            min_label: None,
+            max_label: None,
             attributes: CommonAttrs::default(),
             children: None,
         }
@@ -171,6 +183,16 @@ impl<'a> Slider<'a> {
             let value = percentage(self.value, self.min, self.max);
             (offset.min(value), offset.max(value))
         }
+    }
+}
+
+/// The name of a thumb of a range slider: its own, or within the label of the
+/// slider. The default name goes in lower case there, as a part of a phrase.
+fn thumb_name(label: Option<&str>, name: Option<&str>, default: &str) -> String {
+    match (label, name) {
+        (Some(label), Some(name)) => format!("{label} ({name})"),
+        (Some(label), None) => format!("{label} ({})", default.to_lowercase()),
+        (None, name) => name.unwrap_or(default).to_string(),
     }
 }
 
@@ -227,10 +249,7 @@ impl<'a> Renderable for Slider<'a> {
                         aria-valuetext=(number_to_string(*range.start()))
                         aria-valuemax=(number_to_string(self.max))
                         aria-describedby=[hint_anchor]
-                        aria-label=(self.label.as_deref().map_or_else(
-                            || "Minimum value".to_string(),
-                            |label| format!("{label} (minimum value)"),
-                        ))
+                        aria-label=(thumb_name(self.label.as_deref(), self.min_label.as_deref(), text::default::MINIMUM_VALUE))
                         aria-orientation=(self.orientation.into_str())
                         aria-disabled=(bool_to_str(self.disabled))
                         aria-readonly=(bool_to_str(self.readonly))
@@ -246,10 +265,7 @@ impl<'a> Renderable for Slider<'a> {
                         aria-valuetext=(number_to_string(*range.end()))
                         aria-valuemax=(number_to_string(self.max))
                         aria-describedby=[hint_anchor]
-                        aria-label=(self.label.as_deref().map_or_else(
-                            || "Maximum value".to_string(),
-                            |label| format!("{label} (maximum value)"),
-                        ))
+                        aria-label=(thumb_name(self.label.as_deref(), self.max_label.as_deref(), text::default::MAXIMUM_VALUE))
                         aria-orientation=(self.orientation.into_str())
                         aria-disabled=(bool_to_str(self.disabled))
                         aria-readonly=(bool_to_str(self.readonly))
